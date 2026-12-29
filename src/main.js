@@ -8,6 +8,9 @@ import { createRenderer, createScene, bindResize } from './scene/scene.js';
 import { createGameCamera } from './scene/camera.js';
 import { createKitchen } from './scene/kitchen.js';
 import { createCat } from './entities/cat.js';
+import { createInput } from './input.js';
+import { CONFIG } from './config.js';
+import { MathUtils } from 'three';
 
 const app = document.getElementById('app');
 
@@ -26,13 +29,105 @@ scene.add(cat.group);
 
 // --- Resize handling is owned by bindResize() from scene.js (see above) ---
 
+// --- Input (task 2.1): keyboard state; Space drives the paw-swing (task 2.3) ---
+const input = createInput({
+  onPress: beginCharge,
+  onRelease: releaseSwing,
+});
+
+// --- Lateral controller (task 2.2): slide the cat across the counter, clamped to its half-width ---
+let lateralSpeed = 0;
+const { slideSpeed, accel, decel } = CONFIG.movement;
+const clampX = CONFIG.counter.halfWidth;
+
+function updateLateral(dt) {
+  const dir = input.direction();
+  const target = dir * slideSpeed;
+  const rate = dir === 0 ? decel : accel;
+  // Move lateralSpeed toward target by accel/decel * dt (approach, never overshoot)
+  if (lateralSpeed < target) {
+    lateralSpeed = Math.min(lateralSpeed + rate * dt, target);
+  } else if (lateralSpeed > target) {
+    lateralSpeed = Math.max(lateralSpeed - rate * dt, target);
+  }
+
+  cat.group.position.x = MathUtils.clamp(cat.group.position.x + lateralSpeed * dt, -clampX, clampX);
+}
+
+// --- Paw-swing controller (task 2.3): hold Space to charge (0 -> 1), release to swing ---
+const { chargeTime, cooldown: pawCooldown, reach: pawReach, reachAngle } = CONFIG.paw;
+const PULLBACK_MAX = 0.9;  // radians the paw lifts back over the shoulder at full charge
+const STRIKE_ANGLE = -0.6; // radians past rest where the forward sweep ends
+const SWING_TIME = 0.12;   // seconds the strike itself takes
+const RECOVERY_RATE = 10;  // exponential rate the paw eases back to its rest pose
+
+const paw = {
+  charging: false,
+  charge: 0,      // 0..1, fills while Space is held
+  swinging: false,
+  swingT: 0,
+  swingFrom: 0,   // pullback angle at the moment of release
+  cooldown: 0,
+};
+
+function beginCharge() {
+  if (paw.charging || paw.swinging || paw.cooldown > 0) return;
+  paw.charging = true;
+  paw.charge = 0;
+}
+
+function releaseSwing() {
+  if (!paw.charging) return;
+  paw.charging = false;
+  paw.swinging = true;
+  paw.swingT = 0;
+  paw.swingFrom = paw.charge * PULLBACK_MAX; // release from however far the charge got
+}
+
+function updatePaw(dt) {
+  if (paw.cooldown > 0) paw.cooldown -= dt;
+
+  if (paw.charging) {
+    paw.charge = Math.min(paw.charge + dt / chargeTime, 1);
+    cat.pawPivot.rotation.x = paw.charge * PULLBACK_MAX;
+  } else if (paw.swinging) {
+    paw.swingT += dt;
+    const t = Math.min(paw.swingT / SWING_TIME, 1);
+    const eased = 1 - (1 - t) * (1 - t); // ease-out: snaps forward, settles at the end
+    cat.pawPivot.rotation.x = MathUtils.lerp(paw.swingFrom, STRIKE_ANGLE, eased);
+    if (t >= 1) {
+      paw.swinging = false;
+      paw.cooldown = pawCooldown;
+      paw.charge = 0; // charge reset (task 2.3)
+    }
+  } else {
+    // Recovery: ease the paw back toward its rest pose
+    cat.pawPivot.rotation.x += -cat.pawPivot.rotation.x * Math.min(1, RECOVERY_RATE * dt);
+  }
+}
+
+// Reach-cone descriptor consumed by the swing hit test (task 2.5).
+// The cat faces -z; the cone opens in front of the cat from the group origin.
+function getSwingCone() {
+  return {
+    active: paw.swinging && paw.swingT <= SWING_TIME,
+    origin: cat.group.position,
+    direction: { x: 0, y: 0, z: -1 },
+    halfAngle: reachAngle,
+    reach: pawReach,
+  };
+}
+
 // --- Render loop (temporary; replaced by GameLoop in task 5.1) ---
 let previousTime = 0;
 renderer.setAnimationLoop((time) => {
   const dt = Math.min((time - previousTime) / 1000, 0.1); // clamp so tab-switches don't jump
   previousTime = time;
 
-  cat.update(dt);
+  updateLateral(dt);
+  updatePaw(dt);
+  cat.update(dt, lateralSpeed); // lateralSpeed drives the lean/head-sway in cat.js
   kitchen.update(dt);
+  follow(cat.group.position, dt); // damped chase cam from scene/camera.js
   renderer.render(scene, camera);
 });
