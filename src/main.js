@@ -7,6 +7,7 @@
 import { createRenderer, createScene, bindResize } from './scene/scene.js';
 import { createGameCamera } from './scene/camera.js';
 import { createKitchen } from './scene/kitchen.js';
+import { createChargeIndicator } from './scene/chargeIndicator.js';
 import { createCat } from './entities/cat.js';
 import { createInput } from './input.js';
 import { CONFIG } from './config.js';
@@ -26,6 +27,9 @@ const kitchen = createKitchen(scene);
 // --- Cat (task 1.4): procedural, sliding posture, holds its z while the world scrolls ---
 const cat = createCat();
 scene.add(cat.group);
+
+// --- Charge indicator (task 2.4): glowing ring around the cat while Space is held ---
+const chargeIndicator = createChargeIndicator(scene);
 
 // --- Resize handling is owned by bindResize() from scene.js (see above) ---
 
@@ -126,6 +130,7 @@ renderer.setAnimationLoop((time) => {
 
   updateLateral(dt);
   updatePaw(dt);
+  chargeIndicator.update(dt, cat.group.position, paw.charge, paw.charging);
   cat.update(dt, lateralSpeed); // lateralSpeed drives the lean/head-sway in cat.js
   kitchen.update(dt);
   follow(cat.group.position, dt); // damped chase cam from scene/camera.js
