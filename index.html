@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cat-astrophe: Kitchen Chaos</title>
+    <link rel="stylesheet" href="/styles/hud.css" />
+  </head>
+  <body>
+    <!-- 3D gameplay canvas mounts here -->
+    <div id="app"></div>
+
+    <!-- HUD overlay: score, combo multiplier, three yarn-ball lives.
+         Populated/updated by the HUD module; static markup here so the
+         scaffold renders without any JS wiring yet. -->
+    <div id="hud">
+      <div id="hud-stats">
+        <div id="score" class="hud-value">0</div>
+        <div id="combo" class="hud-combo hidden">&times;1</div>
+      </div>
+      <div id="lives" aria-label="3 lives remaining">
+        <span class="yarn-ball"></span>
+        <span class="yarn-ball"></span>
+        <span class="yarn-ball"></span>
+      </div>
+    </div>
+
+    <!-- "Bad Kitty" report-card modal (game over). Hidden during play. -->
+    <div id="report-card" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="report-title">
+      <div class="report-card">
+        <h1 id="report-title">Bad Kitty</h1>
+        <p class="report-subtitle">Official Kitchen Chaos Report Card</p>
+        <dl class="report-stats">
+          <div class="report-row">
+            <dt>Final Score</dt>
+            <dd id="final-score">0</dd>
+          </div>
+          <div class="report-row">
+            <dt>Best Combo</dt>
+            <dd id="best-combo">&times;1</dd>
+          </div>
+          <div class="report-row">
+            <dt>High Score</dt>
+            <dd id="high-score">0</dd>
+          </div>
+        </dl>
+        <button id="restart-btn" type="button">Restart</button>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

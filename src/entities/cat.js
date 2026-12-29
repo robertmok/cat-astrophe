@@ -1,0 +1,107 @@
+// Cat entity — built entirely from primitives (task 1.4).
+//
+// The cat runs toward -z; the camera trails behind at +z (see scene/camera.js).
+// Sliding posture: body low to the counter, head slightly tucked.
+// update(dt, lateralSpeed) drives idle tail sway plus a lean into the slide,
+// which task 2.2 feeds with the lateral controller's actual speed.
+// The paw pivot is exposed now for the swing controller (task 2.3).
+
+import * as THREE from 'three';
+import { CONFIG } from '../config.js';
+
+export function createCat() {
+  const group = new THREE.Group();
+  group.name = 'cat';
+  // PLAYER_Z: the cat holds a fixed z while the world scrolls past (tasks 1.5+).
+  group.position.set(0, 0, 2);
+
+  const fur = new THREE.MeshStandardMaterial({ color: CONFIG.colors.cat.fur });
+  const darkFur = new THREE.MeshStandardMaterial({ color: CONFIG.colors.cat.darkFur });
+  const eyeMat = new THREE.MeshStandardMaterial({ color: CONFIG.colors.cat.eye });
+
+  // --- Body: low, elongated, belly on the counter ---
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.6, 1.5), fur);
+  body.position.set(0, 0.5, 0.1);
+  group.add(body);
+
+  // --- Head group (bobs subtly in update) ---
+  const head = new THREE.Group();
+  head.position.set(0, 0.78, -0.85);
+  group.add(head);
+
+  const skull = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.6, 0.6), fur);
+  head.add(skull);
+
+  // Ears: cones swept back (sliding posture)
+  const earGeo = new THREE.ConeGeometry(0.16, 0.35, 4);
+  for (const side of [-1, 1]) {
+    const ear = new THREE.Mesh(earGeo, darkFur);
+    ear.position.set(side * 0.22, 0.4, 0.08);
+    ear.rotation.set(0.45, 0, side * -0.2); // tilt back and slightly out
+    head.add(ear);
+  }
+
+  // Eyes on the front face (facing -z)
+  const eyeGeo = new THREE.SphereGeometry(0.07, 12, 12);
+  for (const side of [-1, 1]) {
+    const eye = new THREE.Mesh(eyeGeo, eyeMat);
+    eye.position.set(side * 0.18, 0.08, -0.31);
+    head.add(eye);
+  }
+
+  // --- Tail: pivot at the rear so it can sway around the attachment point ---
+  const tailPivot = new THREE.Group();
+  tailPivot.position.set(0, 0.7, 0.85);
+  group.add(tailPivot);
+
+  const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.09, 1.0, 8), darkFur);
+  tail.position.set(0, 0.42, 0.22);
+  tail.rotation.x = Math.PI / 3; // points up and back (+z)
+  tailPivot.add(tail);
+
+  // --- Paw: pivot at the shoulder; cylinder points forward (-z) ---
+  // Task 2.3 rotates this pivot for the charge-and-swing.
+  const pawPivot = new THREE.Group();
+  pawPivot.position.set(0.28, 0.35, -0.55);
+  group.add(pawPivot);
+
+  const paw = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 0.55, 8), fur);
+  paw.position.set(0, 0, -0.27);
+  paw.rotation.x = -Math.PI / 2; // cylinder axis y → forward (-z)
+  pawPivot.add(paw);
+
+  // Left paw stays tucked under the chest for the sliding pose
+  const leftPaw = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 0.55, 8), fur);
+  leftPaw.position.set(-0.28, 0.18, -0.6);
+  leftPaw.rotation.x = -Math.PI / 2;
+  group.add(leftPaw);
+
+  group.traverse((node) => {
+    if (node.isMesh) node.castShadow = true;
+  });
+
+  // --- Animation state ---
+  let elapsed = 0;
+  let lean = 0;
+
+  function update(dt, lateralSpeed = 0) {
+    elapsed += dt;
+
+    // Tail sway: idle undulation + extra swing while sliding
+    tailPivot.rotation.y = Math.sin(elapsed * 3) * 0.25;
+    tailPivot.rotation.x = -lateralSpeed * 0.04; // tail trails opposite the slide
+
+    // Subtle head bob (slower than the tail so it reads as breathing/effort)
+    head.position.y = 0.78 + Math.sin(elapsed * 5) * 0.02;
+
+    // Lean into the slide, eased toward the target roll
+    const maxLean = 0.25;
+    const targetLean = THREE.MathUtils.clamp(
+      -lateralSpeed / CONFIG.movement.slideSpeed, -1, 1,
+    ) * maxLean;
+    lean = THREE.MathUtils.damp(lean, targetLean, 10, dt);
+    group.rotation.z = lean;
+  }
+
+  return { group, body, head, tailPivot, pawPivot, update };
+}

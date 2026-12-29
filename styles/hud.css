@@ -1,0 +1,172 @@
+/* Cat-astrophe: Kitchen Chaos — HUD & report-card styling.
+   The HUD overlay must not obstruct gameplay: everything except the
+   restart button is pointer-transparent. */
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #2b2119;
+  font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  color: #fff8ee;
+}
+
+/* 3D canvas mount */
+#app,
+#app canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* --- Shared --- */
+.hidden {
+  display: none !important;
+}
+
+/* --- HUD overlay --- */
+#hud {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 1rem 1.25rem;
+  pointer-events: none; /* never block gameplay input */
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.7); /* readable over the scene */
+  user-select: none;
+}
+
+#hud-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+#score {
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.hud-combo {
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: #ffd166;
+}
+
+/* --- Yarn-ball lives --- */
+#lives {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.yarn-ball {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  /* procedural ball-of-yarn look: gradient + strand lines, no image assets */
+  background:
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.18) 0 2px,
+      transparent 2px 5px
+    ),
+    repeating-linear-gradient(
+      -30deg,
+      rgba(0, 0, 0, 0.15) 0 2px,
+      transparent 2px 6px
+    ),
+    radial-gradient(circle at 35% 30%, #ff8c5a, #d94f1e 70%);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.6);
+}
+
+.yarn-ball.lost {
+  filter: grayscale(1) brightness(0.45);
+}
+
+/* --- Report-card modal --- */
+.modal {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.65);
+  z-index: 10;
+}
+
+.report-card {
+  width: min(26rem, 90vw);
+  padding: 2rem 2.25rem;
+  border-radius: 0.75rem;
+  background: #fff8ee;
+  color: #3a2a1a;
+  border: 4px dashed #d94f1e; /* report-card paper feel */
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  text-align: center;
+}
+
+.report-card h1 {
+  margin: 0;
+  font-size: 2.25rem;
+  color: #d94f1e;
+  letter-spacing: 0.02em;
+}
+
+.report-subtitle {
+  margin: 0.25rem 0 1.5rem;
+  font-size: 0.9rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #8a7a66;
+}
+
+.report-stats {
+  margin: 0 0 1.5rem;
+}
+
+.report-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid #e8ddcc;
+  font-size: 1.1rem;
+}
+
+.report-row dt {
+  font-weight: 600;
+}
+
+.report-row dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+#restart-btn {
+  padding: 0.75rem 2.5rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #fff8ee;
+  background: #d94f1e;
+  border: none;
+  border-radius: 0.5rem;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+#restart-btn:hover {
+  background: #b83f14;
+}
+
+#restart-btn:focus-visible {
+  outline: 3px solid #ffd166;
+  outline-offset: 2px;
+}

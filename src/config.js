@@ -1,0 +1,69 @@
+// Central tunables for Cat-astrophe: Kitchen Chaos.
+// All distances are world units, times are in seconds, angles in radians
+// unless a name says otherwise. Adjust here, not in gameplay modules.
+
+export const CONFIG = {
+  // --- Kitchen counter / lanes ---
+  counter: {
+    halfWidth: 3.0, // counter edges the cat is clamped between
+  },
+  lanes: {
+    count: 3, // logical lanes for item/hazard spawning
+  },
+
+  // --- Endless scroll (task 1.5) ---
+  scroll: {
+    baseSpeed: 6.0, // counter-world units per second
+    segmentLength: 16, // length of one recyclable kitchen segment
+    segmentCount: 6, // segments kept alive; covers +L behind to -(count-2)*L ahead
+    recycleMargin: 14, // segments fully past this +z (behind the camera) wrap around
+  },
+
+  // --- Cat lateral movement (task 2.x) ---
+  movement: {
+    slideSpeed: 8.0, // max lateral speed while holding Left/Right
+    accel: 40.0, // eased acceleration toward slideSpeed
+    decel: 30.0, // eased deceleration when released
+  },
+
+  // --- Chargeable paw swipe (task 2.x) ---
+  paw: {
+    chargeTime: 1.0, // seconds of holding Space for a full charge
+    cooldown: 0.35, // seconds after a swing before re-charging
+    reach: 2.5, // swipe reach in front of the cat
+    reachAngle: Math.PI / 4, // half-angle of the reach cone
+  },
+
+  // --- Camera (task 1.2) ---
+  camera: {
+    fov: 60,
+    near: 0.1,
+    far: 200,
+    offset: { x: 0, y: 5.0, z: 7.5 }, // behind/above the cat
+    followDamping: 6.0, // exponential damping factor for horizontal follow
+    lookAhead: { x: 0, y: 0.5, z: -4 }, // look target relative to camera
+  },
+
+  // --- Kitchen set dressing (task 1.3) ---
+  kitchen: {
+    ceilingHeight: 6.0,
+    fanHeight: 5.2, // spinning ceiling fan hub height
+    fanSpeed: 4.0, // radians per second
+  },
+
+  // --- Palette ---
+  colors: {
+    background: 0x2b2119,
+    counter: 0xd9d2c5,
+    cat: {
+      fur: 0xf59e42,
+      darkFur: 0xc97a2b,
+      eye: 0x2b2119,
+    },
+    ambientLight: 0xfff2e0,
+    sunLight: 0xfff0dd,
+  },
+
+  // --- Persistence ---
+  storageKey: 'cat-astrophe-high-score',
+};

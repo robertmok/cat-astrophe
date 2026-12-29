@@ -2,11 +2,11 @@
 
 ## 1. Scaffold and scene foundation (game-core: Scene and camera setup)
 
-- [ ] 1.1 Initialize Vite + vanilla JS project: `package.json` (`three`, `vite` dev dep), `index.html` with canvas mount and HUD markup, `src/main.js` entry, `src/config.js`, `styles/hud.css`, `.gitignore`, `README.md`
-- [ ] 1.2 Build the scene and camera modules (`src/scene/scene.js`, `src/scene/camera.js`): renderer with shadow mapping, third-person camera behind/above the cat with damped horizontal follow
-- [ ] 1.3 Build the procedural kitchen (`src/scene/kitchen.js`): marble/granite counter (procedural canvas texture), tiled backsplash, overhead cabinets, warm directional light with shadows + ambient, spinning ceiling fan (cylinder + cone blades)
-- [ ] 1.4 Build the cat (`src/entities/cat.js`) from primitives: body (box/rounded), head, ears (cones), tail, eyes, sliding posture, and a paw limb usable for the swing
-- [ ] 1.5 Implement endless scroll: world objects translate toward the camera; kitchen set (backsplash/cabinets/fan) parallax-recycles; verify forward motion feel
+- [x] 1.1 Initialize Vite + vanilla JS project: `package.json` (`three`, `vite` dev dep), `index.html` with canvas mount and HUD markup, `src/main.js` entry, `src/config.js`, `styles/hud.css`, `.gitignore`, `README.md`
+- [x] 1.2 Build the scene and camera modules (`src/scene/scene.js`, `src/scene/camera.js`): renderer with shadow mapping, third-person camera behind/above the cat with damped horizontal follow
+- [x] 1.3 Build the procedural kitchen (`src/scene/kitchen.js`): marble/granite counter (procedural canvas texture), tiled backsplash, overhead cabinets, warm directional light with shadows + ambient, spinning ceiling fan (cylinder + cone blades)
+- [x] 1.4 Build the cat (`src/entities/cat.js`) from primitives: body (box/rounded), head, ears (cones), tail, eyes, sliding posture, and a paw limb usable for the swing
+- [x] 1.5 Implement endless scroll: world objects translate toward the camera; kitchen set (backsplash/cabinets/fan) parallax-recycles; verify forward motion feel
 
 ## 2. Core movement and paw mechanic (game-core: Lateral sliding control, Chargeable paw swipe)
 
