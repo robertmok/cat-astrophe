@@ -59,7 +59,7 @@ function updateLateral(dt) {
 }
 
 // --- Paw-swing controller (task 2.3): hold Space to charge (0 -> 1), release to swing ---
-const { chargeTime, cooldown: pawCooldown, reach: pawReach, reachAngle } = CONFIG.paw;
+const { chargeTime, cooldown: pawCooldown, reach: pawReach, reachAngle, impulse, pop, spin } = CONFIG.paw;
 const PULLBACK_MAX = 0.9;  // radians the paw lifts back over the shoulder at full charge
 const STRIKE_ANGLE = -0.6; // radians past rest where the forward sweep ends
 const SWING_TIME = 0.12;   // seconds the strike itself takes
@@ -72,6 +72,7 @@ const paw = {
   swingT: 0,
   swingFrom: 0,   // pullback angle at the moment of release
   cooldown: 0,
+  connected: false, // did this swing strike anything? (drives the whiff combo reset)
 };
 
 function beginCharge() {
@@ -86,6 +87,7 @@ function releaseSwing() {
   paw.swinging = true;
   paw.swingT = 0;
   paw.swingFrom = paw.charge * PULLBACK_MAX; // release from however far the charge got
+  paw.connected = false;
 }
 
 function updatePaw(dt) {
@@ -103,6 +105,7 @@ function updatePaw(dt) {
       paw.swinging = false;
       paw.cooldown = pawCooldown;
       paw.charge = 0; // charge reset (task 2.3)
+      if (!paw.connected) combo = 0; // whiff: swing hit nothing, combo resets (task 2.5)
     }
   } else {
     // Recovery: ease the paw back toward its rest pose
@@ -122,6 +125,45 @@ function getSwingCone() {
   };
 }
 
+// --- Swing hit test (task 2.5) ---
+// Scoring items live here until the spawner (task 3.2) populates it.
+// Expected shape: { group: Object3D, hit: boolean, hazard?: boolean }
+const items = [];
+let combo = 0;
+
+// Sweeps the reach cone over every item each frame the swing is active, so an
+// item scrolling into range mid-swing still gets struck. A struck item gets a
+// lateral impulse + pop + spin (consumed by the item physics in task 3.3);
+// a swing that ends without connecting resets the combo (handled in updatePaw).
+function hitTest(items) {
+  const cone = getSwingCone();
+  if (!cone.active) return;
+
+  const origin = cone.origin;
+  const cosHalf = Math.cos(cone.halfAngle);
+
+  for (const item of items) {
+    if (item.hit || item.hazard) continue;
+
+    const dx = item.group.position.x - origin.x;
+    const dy = item.group.position.y - origin.y;
+    const dz = item.group.position.z - origin.z;
+    const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (dist === 0 || dist > cone.reach) continue;
+
+    // The cone faces -z, so items in front of the cat have negative dz.
+    if (-dz / dist < cosHalf) continue;
+
+    // Strike: knock the item away from the cat, up, and spinning.
+    item.hit = true;
+    item.vx = (dx >= 0 ? 1 : -1) * impulse;
+    item.vy = pop;
+    item.spin = spin;
+    combo += 1;
+    paw.connected = true;
+  }
+}
+
 // --- Render loop (temporary; replaced by GameLoop in task 5.1) ---
 let previousTime = 0;
 renderer.setAnimationLoop((time) => {
@@ -130,6 +172,7 @@ renderer.setAnimationLoop((time) => {
 
   updateLateral(dt);
   updatePaw(dt);
+  hitTest(items);
   chargeIndicator.update(dt, cat.group.position, paw.charge, paw.charging);
   cat.update(dt, lateralSpeed); // lateralSpeed drives the lean/head-sway in cat.js
   kitchen.update(dt);

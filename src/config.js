@@ -32,6 +32,9 @@ export const CONFIG = {
     cooldown: 0.35, // seconds after a swing before re-charging
     reach: 2.5, // swipe reach in front of the cat
     reachAngle: Math.PI / 4, // half-angle of the reach cone
+    impulse: 6.0, // lateral velocity imparted to a struck item (task 2.5)
+    pop: 4.0, // upward velocity imparted to a struck item (task 2.5)
+    spin: 12.0, // angular velocity imparted to a struck item, rad/s (task 2.5)
   },
 
   // --- Camera (task 1.2) ---

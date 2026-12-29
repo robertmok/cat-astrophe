@@ -14,7 +14,7 @@
 - [x] 2.2 Cat lateral controller in the game loop: acceleration/deceleration, edge clamp, tail/head sway while sliding
 - [x] 2.3 Paw-swing controller: charge state while Space held (0→1), release triggers swing with reach cone in front of cat, short cooldown, charge reset
 - [x] 2.4 Charge visual (`src/scene/chargeIndicator.js`): glowing 3D arc/ring around the cat scaling/brightening with charge, paw pullback animation on release
-- [ ] 2.5 Swing hit test: raycast/AABB cone check against scoring items only; on hit apply lateral impulse + angular spin to the struck item (and reset combo on swing whiff)
+- [x] 2.5 Swing hit test: raycast/AABB cone check against scoring items only; on hit apply lateral impulse + angular spin to the struck item (and reset combo on swing whiff)
 
 ## 3. Scoring items and combos (game-core: Scoring items and combos)
 
