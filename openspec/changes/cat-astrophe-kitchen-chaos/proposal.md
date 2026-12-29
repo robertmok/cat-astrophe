@@ -17,18 +17,19 @@ procedural and the dependency footprint stays tiny (`three` + `vite`).
   ceiling fan.
 - **New** gameplay: Arrow-key lateral sliding; Spacebar charge-and-release paw
   swipe (with a glowing charge arc/ring visual); mugs, wine glasses, and plates
-  that can be whacked off the counter for points; green cucumbers, spray
-  bottles, and patrolling Roomba hazards that cost a life on contact (comical
-  spiral into the ceiling fan + brief invulnerability).
-- **New** HTML/CSS HUD: score, 3 yarn-ball life icons, and a "Bad Kitty"
-  report-card game-over modal with final score, high score (localStorage), and
-  restart.
+  that can be whacked off the counter for points and combo multipliers; green
+  cucumbers, spray bottles, and patrolling Roomba hazards that cost a life on
+  contact (comical spiral into the ceiling fan + brief invulnerability).
+- **New** HTML/CSS HUD: score, active combo multiplier, 3 yarn-ball life icons,
+  and a "Bad Kitty" report-card game-over modal with final score, best combo,
+  high score (localStorage), and restart.
 
 ## Impact
 
 - Affected specs:
   - `game-core` (new capability): scene, camera, lighting, controls, paw-swing
-    mechanic, scoring items, hazards, lives/invulnerability, game-over flow.
+    mechanic, scoring items, combo system, hazards, lives/invulnerability,
+    game-over flow.
   - `hud-and-persistence` (new capability): HUD display, report-card modal,
     high-score persistence.
 - Affected code: entire repo is new; no existing code, APIs, or data to migrate.

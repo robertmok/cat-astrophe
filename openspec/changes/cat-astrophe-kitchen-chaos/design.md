@@ -2,99 +2,113 @@
 
 ## Context
 
-`cat-astrophe` is a greenfield project (currently only a VS Code workspace file). This
-change builds the entire first playable slice from scratch: a 3D endless-runner arcade
-game using Three.js and Vite, with all 3D geometry generated procedurally (no external
-model files) and a thin HTML/CSS HUD on top of a WebGL canvas.
+`cat-astrophe` is a greenfield 3D endless-runner arcade game built with Three.js and
+Vite, with all 3D geometry generated procedurally (no external model files) and a
+lightweight HTML/CSS HUD layered over the WebGL canvas.
 
 Constraints that shaped the design:
 
-- **No 3D asset files.** Every visual (cat, fan, mugs, glasses, plates, cucumbers,
-  spray bottles, Roombas, kitchen set) must be assembled from Three.js primitives:
-  `BoxGeometry`, `CylinderGeometry`, `SphereGeometry`, `TorusGeometry`, and `ConeGeometry`
-  (cone used in place of lathe for profiled shapes like glass bowls).
-- **Vanilla JS + Vite.** No framework. A single `index.html` entry, a `src/` module tree,
-  ES modules, and Vite's dev server.
-- **Must be locally runnable and testable** with no build/network dependencies at author
-  time (Vite + Three.js as npm deps).
+- **No 3D asset files.** Every visual (cat, ceiling fan, mugs, glasses, plates,
+  cucumbers, spray bottles, Roombas, and kitchen set) is assembled from Three.js
+  primitives: `BoxGeometry`, `CylinderGeometry`, `SphereGeometry`, `TorusGeometry`,
+  and `ConeGeometry`.
+- **Vanilla JS + Vite.** No UI framework. A single `index.html` entry, a modular `src/`
+  ES module tree, and Vite's dev server.
+- **Locally runnable and testable** with only `three` and `vite` as npm dependencies.
 
 ## Goals / Non-Goals
 
 **Goals**
 
-- A complete, playable loop: slide → charge → whack → score; avoid hazards → lose life →
-  spiral to the fan → brief invulnerability → continue; 0 lives → game-over report card.
-- Procedurally built low-poly cat, fan, collectibles, hazards, and a kitchen backdrop
-  that scrolls to sell forward motion.
-- Clean HUD (score + 3 yarn-ball lives) and a "Bad Kitty" report-card game-over modal with
-  final score, high score (localStorage), and restart.
+- A complete, playable runner loop: slide → charge → whack → build combos & score;
+  avoid hazards → lose life → spiral to the ceiling fan → brief invulnerability →
+  continue; 0 lives → "Bad Kitty" report-card modal.
+- Procedurally built low-poly cat, ceiling fan, collectibles, hazards, and a kitchen
+  backdrop that scrolls to convey forward motion.
+- Clean HUD (score, active combo multiplier, and 3 yarn-ball lives) and a "Bad Kitty"
+  report-card game-over modal with final score, best combo, high score (`localStorage`),
+  and restart.
 
 **Non-Goals (deferred)**
 
-- Sound / music, mobile/touch controls, difficulty ramp / speed scaling over time,
-  multiple cat skins or levels, pause menu, settings, accessibility audio cues.
-  (These are natural follow-ups and out of scope for this change.)
+- Sound / music, mobile/touch controls, progressive speed escalation over time,
+  multiple cat skins or levels, pause menu, and settings.
+  (These are natural follow-ups for future `/opsx:propose` cycles.)
 
 ## Decisions
 
-### D1 — Architecture: three.js as a library, thin vanilla JS layer
+### D1 — Architecture: Lightweight OOP coordinators + modular Three.js builders
 
-Three.js owns the render loop, scene graph, and math. A small set of ES modules own game
-state and rules, importing from a shared `config.js`. No framework, no class-heavy
-hierarchy — plain objects + functions with a single `requestAnimationFrame` loop in
-`main.js`.
+Three.js owns the scene graph, materials, and WebGL renderer. A focused set of core
+coordinators (`Game`, `GameLoop`, `ScoreSystem`) manages the fixed-timestep/delta loop,
+game state transitions, and combo scoring, delegating 3D mesh construction and entity
+updates to dedicated modules parameterized by `config.js`.
 
-**Alternatives considered:** a class-per-entity ECS (overkill for ~5 entity types), a
-framework like React wrapping the canvas (adds a runtime the spec doesn't ask for).
+**Alternatives considered:** a full entity-component-system (ECS) framework (overkill for
+a small set of primitives) or flat global functions in `main.js` (harder to isolate
+state resets and combo tracking on restart).
 
-Rationale: keeps the dependency set to just `three` + `vite`, matches the "vanilla
-JavaScript" constraint, and keeps each concern in a file small enough to review.
+Rationale: keeps dependencies strictly to `three` + `vite`, isolates game-over/restart
+cleanup inside `Game` and `ScoreSystem`, and keeps every file small enough to maintain
+easily.
 
 ### D2 — Module layout
 
 ```
 cat-astrophe/
-  index.html            # mounts #app, links HUD markup + <script type="module" src="/src/main.js">
-  package.json          # deps: three ; devDeps: vite ; scripts: dev/build/preview
+  index.html                  # mounts #app, HUD overlay + "Bad Kitty" modal markup
+  package.json                # deps: three ; devDeps: vite ; scripts: dev/build/preview
   .gitignore
   README.md
   src/
-    main.js             # entry: boot, wiring, requestAnimationFrame loop, state machine
-    config.js           # all tunable numbers + constants
-    state.js            # game-state object + transitions (menu/playing/spiraling/game-over)
-    camera.js           # third-person camera setup + subtle follow
-    cat.js              # build cat mesh, slide animation, paw-swing + charge arc
-    fan.js              # spinning ceiling fan + hit target for the spiral
-    scene.js            # scene root, lights, renderer, kitchen set, scrolling, resize
-    kitchen.js          # counter, backsplash tiles, overhead cabinets
-    objects.js          # mug / glass / plate / cucumber / spray / Roomba builders + spawn
-    hazards.js          # Roomba patrol movement + hazard collision policy
-    physics.js          # lateral velocity + spin + gravity fall off the counter edge
-    input.js            # keyboard state (arrows, Space hold/release edge detection)
-    ui.js               # HUD updates, report-card modal, high score persistence
+    main.js                   # entry: instantiates Game and boots the app
+    config.js                 # all tunable constants, speeds, point values, and bounds
+  core/
+    Game.js                 # top-level coordinator: scene lifecycle, entities, state, restart
+    GameLoop.js             # requestAnimationFrame driver with clamped delta time
+  game/
+    ScoreSystem.js          # score, combo multiplier, best combo, and guarded localStorage
+    spawner.js              # interleaved spawning of scoring items and hazards
+    scene/
+    scene.js                # Three.js WebGLRenderer, shadows, lights, resize handler
+    camera.js               # third-person camera setup + damped horizontal follow
+    kitchen.js              # counter, procedural marble texture, backsplash, cabinets, fan
+    chargeIndicator.js      # glowing 3D charge arc/ring around the cat
+  entities/
+    cat.js                  # cat mesh, lateral sliding, paw swing, spiral-to-fan animation
+    items.js                # mug, wine glass, plate builders + knock-off physics
+    hazards.js              # cucumber, spray bottle, Roomba builders + Roomba patrol
+    input.js                  # keyboard state (Left/Right arrows, Spacebar hold/release)
+    ui.js                     # HUD score/combo/lives updates and report-card modal wiring
   styles/
-    hud.css             # HUD + modal styling
+    hud.css                   # HUD + "Bad Kitty" report-card modal styling
 ```
 
-Each module is independently importable; `main.js` is the only module that starts the loop.
+*(Note: exact filenames under `src/` map cleanly to these responsibilities so `main.js`
+remains a thin bootstrap entry point.)*
 
-### D3 — Scene graph & world layout
+### D3 — Scene graph, world layout & scoring flow
 
-Units are meters-ish; the counter is the origin plane.
+Units are meters-ish; the kitchen counter surface is the reference plane.
 
-- Counter top: a wide, long `BoxGeometry` slab. Top face at `y = COUNTER_TOP_Y` (0).
-- Player (cat) sits on top at `y ≈ COUNTER_TOP_Y + catHalfHeight`. Cat x is clamped to
-  `[-COUNTER_HALF_WIDTH, +COUNTER_HALF_WIDTH]`.
-- Collectibles/hazards spawn at `z = SPAWN_Z` (e.g. `-40`) and move toward the player at
-  `WORLD_SPEED`. When `z > PLAYER_Z + DESPAWN_MARGIN` and not yet knocked, they are
-  "missed" and recycled.
-- **Knock-off direction:** whacked objects get a lateral velocity (sign = swipe
-  direction), a `+Y` pop, and angular velocity. Once `y < -FALL_LIMIT` they are scored
-  & recycled.
-- Camera: behind and slightly above the cat, looking at the cat with a small forward
-  offset. Cat at `(catX, COUNTER_TOP_Y + h, PLAYER_Z)`, camera at
-  `(catX * 0.35, COUNTER_TOP_Y + 3.2, PLAYER_Z + 6.5)`, look-at
-  `(catX * 0.2, COUNTER_TOP_Y + 1.0, PLAYER_Z - 1.5)`.
+- **Counter & bounds:** Counter top is a `BoxGeometry` slab with its top face at
+  `y = COUNTER_TOP_Y` (`0`). The cat sits at `y ≈ COUNTER_TOP_Y + catHalfHeight`, with
+  horizontal `x` clamped to `[-COUNTER_HALF_WIDTH, +COUNTER_HALF_WIDTH]`.
+- **Scrolling axis:** Collectibles and hazards spawn ahead at `z = SPAWN_Z` and
+  translate toward the player (`+z`) at `WORLD_SPEED`. Items passing `z > PLAYER_Z +
+  DESPAWN_MARGIN` without being whacked are recycled silently without breaking combos.
+- **Whack & combo physics:** Releasing Spacebar checks scoring items within the paw's
+  forward reach cone. Struck items receive lateral velocity, upward pop, and angular
+  spin, falling under gravity once past the counter edge. `ScoreSystem` increments the
+  combo multiplier on consecutive hits and awards multiplied points; whiffs or hazard
+  collisions reset the active combo to `1x`.
+- **Hazard collision & invulnerability:** Overlapping a cucumber, spray bottle, or
+  patrolling Roomba (when not invulnerable) deducts 1 life, triggers a spiral launch arc
+  up toward the spinning ceiling fan, resets the active combo, and grants a timed
+  blinking invulnerability window upon landing.
+- **Camera:** Positioned behind and slightly above the cat, easing horizontally with
+  damping to keep the cat framed while conveying speed via the scrolling kitchen set.
 
-**Rationale:** a single scrolling axis (`z`) with a fixed cat z-position is the cheapest
-way to sell an "endless" runner and keeps the collision box simple.
+**Rationale:** scrolling objects along a single `z` axis while keeping the cat's `z`
+position anchored simplifies hitboxes, keeps camera framing steady, and guarantees
+infinite play without floating-point precision drift.
