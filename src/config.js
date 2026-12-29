@@ -63,6 +63,11 @@ export const CONFIG = {
       darkFur: 0xc97a2b,
       eye: 0x2b2119,
     },
+    items: {
+      mug: 0xcf4a4a, // warm red ceramic
+      wineGlass: 0x8f5bbd, // purple glass
+      plate: 0x6fa8dc, // soft blue
+    },
     ambientLight: 0xfff2e0,
     sunLight: 0xfff0dd,
   },

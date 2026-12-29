@@ -18,7 +18,7 @@
 
 ## 3. Scoring items and combos (game-core: Scoring items and combos)
 
-- [ ] 3.1 Build item builders (`src/entities/items.js`): mug (cylinder + torus handle), wine glass (cylinder stem + cone cup), plate (cylinder disc) with distinct colors
+- [x] 3.1 Build item builders (`src/entities/items.js`): mug (cylinder + torus handle), wine glass (cylinder stem + cone cup), plate (cylinder disc) with distinct colors
 - [ ] 3.2 Spawn director (`src/game/spawner.js`): spawn mugs/glasses/plates ahead at random lanes, rate-limited, alternating with hazards (see 4)
 - [ ] 3.3 Whacked-item physics: lateral velocity, spin, gravity fall once off counter edge; despawn below floor with object disposal (geometry/material) or pooling
 - [ ] 3.4 Build `ScoreSystem` (`src/game/ScoreSystem.js`): award multiplied points on whack/off-counter exit, increment consecutive whack combo multiplier, track best combo, and silently despawn missed items behind the cat without penalty
