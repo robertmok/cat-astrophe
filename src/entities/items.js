@@ -108,3 +108,52 @@ export function createItem(type) {
   }
   return builder();
 }
+
+/**
+ * Knock-off physics step (task 3.3): advance struck items along the ballistic
+ * path their paw impulse started — gravity pulls `vy` down, `vx`/`vy` move the
+ * group, and `spin` tumbles it. Called every frame for `hit === true` items
+ * only; unhit items keep scrolling with the counter (see spawner.js).
+ *
+ * @param {object} item - an item from `finishItem` with hit/vx/vy/spin set
+ * @param {number} dt - frame delta in seconds
+ * @returns {boolean} true once the item has fallen past the floor or left the
+ *   play field sideways and should be despawned (task 3.4 scoring hooks in there)
+ */
+export function updateItemPhysics(item, dt) {
+  const { gravity, floorY, outOfBoundsX } = CONFIG.physics;
+  item.vy -= gravity * dt;
+  item.group.position.x += item.vx * dt;
+  item.group.position.y += item.vy * dt;
+  item.group.rotation.y += item.spin * dt;
+  return (
+    item.group.position.y < floorY ||
+    Math.abs(item.group.position.x) > outOfBoundsX
+  );
+}
+
+/**
+ * Free GPU resources for a despawned item. Geometries and materials are
+ * created per item inside each builder, so they are safe to dispose here;
+ * a seen-set guards against double-dispose if an item is removed twice.
+ * @param {THREE.Object3D} group - the item's group root
+ */
+export function disposeItem(group) {
+  const seen = new Set();
+  group.traverse((node) => {
+    if (!node.isMesh) return;
+    if (node.geometry && !seen.has(node.geometry)) {
+      seen.add(node.geometry);
+      node.geometry.dispose();
+    }
+    const materials = Array.isArray(node.material)
+      ? node.material
+      : [node.material];
+    for (const material of materials) {
+      if (material && !seen.has(material)) {
+        seen.add(material);
+        material.dispose();
+      }
+    }
+  });
+}

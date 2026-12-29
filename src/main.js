@@ -10,6 +10,7 @@ import { createKitchen } from './scene/kitchen.js';
 import { createChargeIndicator } from './scene/chargeIndicator.js';
 import { createCat } from './entities/cat.js';
 import { createSpawner } from './game/spawner.js';
+import { updateItemPhysics, disposeItem } from './entities/items.js';
 import { createInput } from './input.js';
 import { CONFIG } from './config.js';
 import { MathUtils } from 'three';
@@ -181,6 +182,18 @@ renderer.setAnimationLoop((time) => {
   cat.update(dt, lateralSpeed); // lateralSpeed drives the lean/head-sway in cat.js
   kitchen.update(dt);
   spawner.update(dt, CONFIG.scroll.baseSpeed); // items approach at the scroll speed
+  // Whacked-item physics (task 3.3): integrate struck items, despawn below the
+  // floor (group origin sits on the counter at y = 0, so "off the edge" is -y).
+  // Iterate backwards so splices don't skip items.
+  for (let i = items.length - 1; i >= 0; i--) {
+    const item = items[i];
+    if (!item.hit) continue;
+    if (updateItemPhysics(item, dt)) {
+      scene.remove(item.group);
+      items.splice(i, 1);
+      disposeItem(item.group);
+    }
+  }
   follow(cat.group.position, dt); // damped chase cam from scene/camera.js
   renderer.render(scene, camera);
 });

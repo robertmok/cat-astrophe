@@ -81,6 +81,13 @@ export const CONFIG = {
     sunLight: 0xfff0dd,
   },
 
+  // --- Knock-off item physics (task 3.3) ---
+  physics: {
+    gravity: 18.0, // m/s² pulling whacked items down off the counter
+    floorY: -6.0, // below this Y the item has fallen past the counter and despawns
+    outOfBoundsX: 10.0, // |x| beyond this means it left the play field sideways
+  },
+
   // --- Persistence ---
   storageKey: 'cat-astrophe-high-score',
 };

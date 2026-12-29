@@ -79,6 +79,16 @@ export function createSpawner(scene, items, options = {}) {
       const step = speed * dt;
       for (let i = items.length - 1; i >= 0; i -= 1) {
         const item = items[i];
+        // Struck items (task 3.3) ride their own ballistic path — the physics
+        // step in main.js owns their motion — so they stop scrolling with the
+        // counter and are culled here only if they somehow linger.
+        if (item.hit) {
+          if (item.group.position.y < -20) {
+            scene.remove(item.group);
+            items.splice(i, 1);
+          }
+          continue;
+        }
         item.group.position.z += step;
         if (item.group.position.z > despawnZ) {
           scene.remove(item.group);
