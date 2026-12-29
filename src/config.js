@@ -19,6 +19,15 @@ export const CONFIG = {
     recycleMargin: 14, // segments fully past this +z (behind the camera) wrap around
   },
 
+  // --- Item spawning (task 3.2) ---
+  spawner: {
+    spawnZ: -60, // items appear this far ahead (-z is "in front of the cat")
+    despawnZ: 12, // items past this +z (behind the camera) are culled
+    intervalMin: 0.8, // min seconds between spawns (rate limiting)
+    intervalMax: 1.6, // max seconds between spawns
+    seedSpacing: 15, // z-gap between items pre-placed at boot
+  },
+
   // --- Cat lateral movement (task 2.x) ---
   movement: {
     slideSpeed: 8.0, // max lateral speed while holding Left/Right

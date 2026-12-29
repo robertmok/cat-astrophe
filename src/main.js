@@ -9,6 +9,7 @@ import { createGameCamera } from './scene/camera.js';
 import { createKitchen } from './scene/kitchen.js';
 import { createChargeIndicator } from './scene/chargeIndicator.js';
 import { createCat } from './entities/cat.js';
+import { createSpawner } from './game/spawner.js';
 import { createInput } from './input.js';
 import { CONFIG } from './config.js';
 import { MathUtils } from 'three';
@@ -126,7 +127,7 @@ function getSwingCone() {
 }
 
 // --- Swing hit test (task 2.5) ---
-// Scoring items live here until the spawner (task 3.2) populates it.
+// Scoring items live here; the spawner (task 3.2) populates and scrolls it.
 // Expected shape: { group: Object3D, hit: boolean, hazard?: boolean }
 const items = [];
 let combo = 0;
@@ -164,6 +165,9 @@ function hitTest(items) {
   }
 }
 
+// --- Spawn director (task 3.2): rate-limited item spawning, scroll, culling ---
+const spawner = createSpawner(scene, items);
+
 // --- Render loop (temporary; replaced by GameLoop in task 5.1) ---
 let previousTime = 0;
 renderer.setAnimationLoop((time) => {
@@ -176,6 +180,7 @@ renderer.setAnimationLoop((time) => {
   chargeIndicator.update(dt, cat.group.position, paw.charge, paw.charging);
   cat.update(dt, lateralSpeed); // lateralSpeed drives the lean/head-sway in cat.js
   kitchen.update(dt);
+  spawner.update(dt, CONFIG.scroll.baseSpeed); // items approach at the scroll speed
   follow(cat.group.position, dt); // damped chase cam from scene/camera.js
   renderer.render(scene, camera);
 });
