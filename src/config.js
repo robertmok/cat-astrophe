@@ -88,6 +88,12 @@ export const CONFIG = {
     outOfBoundsX: 10.0, // |x| beyond this means it left the play field sideways
   },
 
+  // --- Scoring (task 3.4) ---
+  scoring: {
+    basePoints: { mug: 100, wineGlass: 150, plate: 75 },
+    comboMax: 10, // combo multiplier cap
+  },
+
   // --- Persistence ---
   storageKey: 'cat-astrophe-high-score',
 };

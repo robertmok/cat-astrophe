@@ -1,0 +1,112 @@
+// --- Score system (task 3.4) ---
+// Standalone scoring state: multiplied points per whacked item, the
+// consecutive-whack combo multiplier, the best combo reached this run, and a
+// guarded localStorage high score. Missed items that scroll past the cat are
+// despawned silently by the spawner — no penalty, no combo reset.
+// Deferred: HUD binding (task 6.1), lives / hazard hits (task 4.x), and the
+// game-over coordinator that calls endRun() (task 5.1).
+
+import { CONFIG } from '../config.js';
+
+const FALLBACK_POINTS = 100; // used if an item type has no configured base value
+
+/**
+ * Read the persisted high score. Guarded so privacy modes (where
+ * localStorage throws on access) fall back to a session-only score.
+ * @returns {number}
+ */
+function loadHighScore(key) {
+  try {
+    const value = Number.parseInt(window.localStorage.getItem(key) ?? '', 10);
+    return Number.isFinite(value) && value > 0 ? value : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * Persist the high score. Guarded for the same privacy-mode reasons.
+ * @param {string} key
+ * @param {number} score
+ */
+function saveHighScore(key, score) {
+  try {
+    window.localStorage.setItem(key, String(score));
+  } catch {
+    // storage unavailable — the session score simply won't persist
+  }
+}
+
+/**
+ * @returns {{
+ *   awardHit: (itemType: string) => number,
+ *   resetCombo: () => void,
+ *   onMissedDespawn: () => void,
+ *   endRun: () => { score: number, bestCombo: number, highScore: number },
+ *   reset: () => void,
+ *   snapshot: () => { score: number, combo: number, bestCombo: number, highScore: number },
+ * }}
+ */
+export function createScoreSystem() {
+  const { basePoints, comboMax } = CONFIG.scoring;
+
+  let score = 0;
+  let combo = 1; // multiplier applied to the next hit
+  let bestCombo = 1;
+  let highScore = loadHighScore(CONFIG.storageKey);
+
+  return {
+    /**
+     * Award multiplied points for a whacked item, then bump the combo
+     * multiplier toward its cap.
+     * @param {'mug'|'wineGlass'|'plate'} itemType
+     * @returns {number} points awarded for this hit
+     */
+    awardHit(itemType) {
+      const base = basePoints[itemType] ?? FALLBACK_POINTS;
+      const points = base * combo;
+      score += points;
+      combo = Math.min(combo + 1, comboMax);
+      bestCombo = Math.max(bestCombo, combo);
+      return points;
+    },
+
+    /** Reset the combo multiplier to 1x (swing whiff, task 2.5). */
+    resetCombo() {
+      combo = 1;
+    },
+
+    /**
+     * Hook for items that scroll past the cat and despawn: silent, no
+     * score change and no combo reset (spec: missed items carry no penalty).
+     */
+    onMissedDespawn() {
+      // intentionally a no-op — kept as an explicit seam for the spawner
+    },
+
+    /**
+     * Commit the run: persist the high score if this run beat it. Called by
+     * the game-over flow (task 5.1).
+     * @returns {{ score: number, bestCombo: number, highScore: number }}
+     */
+    endRun() {
+      if (score > highScore) {
+        highScore = score;
+        saveHighScore(CONFIG.storageKey, highScore);
+      }
+      return { score, bestCombo, highScore };
+    },
+
+    /** Reset score/combo for a new run; the high score persists. */
+    reset() {
+      score = 0;
+      combo = 1;
+      bestCombo = 1;
+    },
+
+    /** Read-only view for HUD consumers (task 6.1). */
+    snapshot() {
+      return { score, combo, bestCombo, highScore };
+    },
+  };
+}

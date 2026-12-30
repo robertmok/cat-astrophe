@@ -10,6 +10,7 @@ import { createKitchen } from './scene/kitchen.js';
 import { createChargeIndicator } from './scene/chargeIndicator.js';
 import { createCat } from './entities/cat.js';
 import { createSpawner } from './game/spawner.js';
+import { createScoreSystem } from './game/ScoreSystem.js';
 import { updateItemPhysics, disposeItem } from './entities/items.js';
 import { createInput } from './input.js';
 import { CONFIG } from './config.js';
@@ -32,6 +33,10 @@ scene.add(cat.group);
 
 // --- Charge indicator (task 2.4): glowing ring around the cat while Space is held ---
 const chargeIndicator = createChargeIndicator(scene);
+
+// --- Score system (task 3.4): multiplied points per whack, combo multiplier,
+//     and a guarded localStorage high score (HUD binding arrives with task 6.1) ---
+const scoreSystem = createScoreSystem();
 
 // --- Resize handling is owned by bindResize() from scene.js (see above) ---
 
@@ -107,7 +112,7 @@ function updatePaw(dt) {
       paw.swinging = false;
       paw.cooldown = pawCooldown;
       paw.charge = 0; // charge reset (task 2.3)
-      if (!paw.connected) combo = 0; // whiff: swing hit nothing, combo resets (task 2.5)
+      if (!paw.connected) scoreSystem.resetCombo(); // whiff: swing hit nothing, combo resets (task 3.4)
     }
   } else {
     // Recovery: ease the paw back toward its rest pose
@@ -129,9 +134,8 @@ function getSwingCone() {
 
 // --- Swing hit test (task 2.5) ---
 // Scoring items live here; the spawner (task 3.2) populates and scrolls it.
-// Expected shape: { group: Object3D, hit: boolean, hazard?: boolean }
+// Expected shape: { group: Object3D, type: string, hit: boolean, hazard?: boolean }
 const items = [];
-let combo = 0;
 
 // Sweeps the reach cone over every item each frame the swing is active, so an
 // item scrolling into range mid-swing still gets struck. A struck item gets a
@@ -161,7 +165,7 @@ function hitTest(items) {
     item.vx = (dx >= 0 ? 1 : -1) * impulse;
     item.vy = pop;
     item.spin = spin;
-    combo += 1;
+    scoreSystem.awardHit(item.type); // task 3.4: points = base * combo; combo bumps toward comboMax
     paw.connected = true;
   }
 }

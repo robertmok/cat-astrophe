@@ -5,9 +5,9 @@
 //
 // Items are built by entities/items.js (task 3.1) and pushed into the same
 // `items` array the swing hit test (task 2.5) sweeps, so spawned items are
-// whackable immediately. Knocked-item physics (gravity/spin, task 3.3) and the
-// scoring side of missed-item despawns (task 3.4) are deliberately not here;
-// struck items simply scroll on and get culled behind the camera until 3.3.
+// whackable immediately. Knocked-item physics (task 3.3) lives in items.js and
+// scoring (task 3.4) in game/ScoreSystem.js, both wired from main.js; struck
+// items tumble with gravity instead of scrolling off.
 //
 // "Alternating with hazards (see 4)": hazard builders arrive in task 4.x, so
 // the alternation is a documented hook — pass `spawnHazard` now and it will be

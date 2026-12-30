@@ -118,7 +118,7 @@ export function createItem(type) {
  * @param {object} item - an item from `finishItem` with hit/vx/vy/spin set
  * @param {number} dt - frame delta in seconds
  * @returns {boolean} true once the item has fallen past the floor or left the
- *   play field sideways and should be despawned (task 3.4 scoring hooks in there)
+ *   play field sideways and should be despawned
  */
 export function updateItemPhysics(item, dt) {
   const { gravity, floorY, outOfBoundsX } = CONFIG.physics;
