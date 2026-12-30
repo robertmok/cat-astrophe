@@ -92,6 +92,14 @@ export const CONFIG = {
     },
   },
 
+  // --- Performance (task 7.2) ---
+  perf: {
+    // Directional-light shadow map resolution. 2048² was crisp but expensive
+    // on integrated GPUs; 1024² keeps soft PCF shadows cheap at this scene
+    // scale (counter ~6 units wide, shadow camera spans 24).
+    shadowMapSize: 1024,
+  },
+
   // --- Palette ---
   colors: {
     background: 0x2b2119,

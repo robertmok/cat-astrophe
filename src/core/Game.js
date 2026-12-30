@@ -26,8 +26,8 @@ import { createChargeIndicator } from '../scene/chargeIndicator.js';
 import { createCat } from '../entities/cat.js';
 import { createSpawner } from '../game/spawner.js';
 import { createScoreSystem } from '../game/ScoreSystem.js';
-import { createHazard, updateHazards, randomLaneX } from '../entities/hazards.js';
-import { updateItemPhysics, disposeItem } from '../entities/items.js';
+import { createHazardPool, updateHazards, randomLaneX } from '../entities/hazards.js';
+import { updateItemPhysics, createItemPool } from '../entities/items.js';
 import { createInput } from '../input.js';
 import { createGameLoop } from './GameLoop.js';
 
@@ -210,6 +210,15 @@ export function createGame({ mount, onStateChange, onGameOver } = {}) {
     }
   }
 
+  // --- Object pools (task 7.2): item/hazard records are recycled instead of
+  //     rebuilt+disposed each spawn; geometries/materials are shared singletons
+  //     inside items.js/hazards.js, so nothing here ever needs disposing ---
+  const itemPool = createItemPool();
+  const hazardPool = createHazardPool();
+  // Route a despawned record back to the pool matching its kind.
+  const releaseRecord = (item) =>
+    (item.hazard ? hazardPool : itemPool).release(item);
+
   // --- Spawn director (task 3.2): rate-limited item spawning, scroll, culling ---
   /**
    * Hazard spawner hook (task 4.1). The spawner calls this alongside every
@@ -223,13 +232,17 @@ export function createGame({ mount, onStateChange, onGameOver } = {}) {
     const { types, spawnChance } = CONFIG.hazards;
     if (Math.random() >= spawnChance) return;
     const type = types[Math.floor(Math.random() * types.length)];
-    const item = createHazard(type);
+    const item = hazardPool.acquire(type);
     item.group.position.set(randomLaneX(), 0, CONFIG.spawner.spawnZ);
     scene.add(item.group);
     items.push(item);
   }
 
-  const spawner = createSpawner(scene, items, { spawnHazard });
+  const spawner = createSpawner(scene, items, {
+    spawnHazard,
+    createItem: (type) => itemPool.acquire(type),
+    releaseItem: releaseRecord,
+  });
 
   // --- Hazard ↔ cat collision (task 4.3) ---
   // Runs only in the `playing` state: mid-spiral the cat is airborne and
@@ -290,17 +303,18 @@ export function createGame({ mount, onStateChange, onGameOver } = {}) {
   }
 
   // --- Restart (task 5.2) ---
-  // Reset the run to a fresh state: clear every spawned item/hazard (and free
-  // its GPU resources), reset score/combo/lives and the cat's pose, dismiss
-  // the report-card modal, and resume the loop. No listeners are re-registered
+  // Reset the run to a fresh state: clear every spawned item/hazard back into
+  // the object pools, reset score/combo/lives and the cat's pose, dismiss the
+  // report-card modal, and resume the loop. No listeners are re-registered
   // — the input listeners from createInput live for the page lifetime, so a
   // restart only resets state; nothing accumulates across runs.
   function restart() {
     // Clear the counter: remove every spawned item/hazard from the scene and
-    // dispose its per-instance geometries/materials (tasks 3.x/4.x).
+    // return its record to the matching pool (tasks 3.x/4.x + 7.2 — shared
+    // geometries/materials mean there is nothing to dispose).
     for (const item of items) {
       scene.remove(item.group);
-      disposeItem(item.group);
+      releaseRecord(item);
     }
     items.length = 0;
 
@@ -372,7 +386,7 @@ export function createGame({ mount, onStateChange, onGameOver } = {}) {
       if (updateItemPhysics(item, dt)) {
         scene.remove(item.group);
         items.splice(i, 1);
-        disposeItem(item.group);
+        releaseRecord(item);
       }
     }
 

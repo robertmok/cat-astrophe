@@ -281,7 +281,7 @@ export function createKitchen(scene) {
   const sun = new THREE.DirectionalLight(CONFIG.colors.sunLight, 1.5);
   sun.position.set(4, 10, 4);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(CONFIG.perf.shadowMapSize, CONFIG.perf.shadowMapSize);
   sun.shadow.camera.left = -12;
   sun.shadow.camera.right = 12;
   sun.shadow.camera.top = 12;

@@ -10,19 +10,74 @@
 //
 // The Roomba additionally patrols side-to-side (task 4.2); its record carries
 // an `update(dt)` closure that main.js drives each frame via updateHazards().
+//
+// Perf pass (task 7.2): geometries and materials are module-level singletons
+// shared by every hazard of that type, and despawned records are recycled
+// through createHazardPool() instead of being torn down and rebuilt.
 
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
+import { createTypedPool } from '../game/objectPool.js';
+
+// --- Shared GPU resources (task 7.2) ----------------------------------------
+// One geometry + material per visual part, built at module load and reused
+// for the page's lifetime — same pattern as items.js. Spawning then costs
+// only the Group/Mesh wrappers, and pooled records never need disposing.
+
+const CUCUMBER_RES = {
+  body: new THREE.CapsuleGeometry(0.06, 0.3, 6, 12),
+  bodyMaterial: new THREE.MeshStandardMaterial({
+    color: CONFIG.colors.hazards.cucumber,
+    roughness: 0.7,
+  }),
+  stem: new THREE.SphereGeometry(0.035, 8, 8),
+  stemMaterial: new THREE.MeshStandardMaterial({ color: 0x558b2f, roughness: 0.8 }),
+};
+
+const BOTTLE_RES = {
+  plastic: new THREE.MeshStandardMaterial({
+    color: CONFIG.colors.hazards.sprayBottle,
+    roughness: 0.4,
+  }),
+  trim: new THREE.MeshStandardMaterial({ color: 0xf5f5f5, roughness: 0.5 }),
+  body: new THREE.CylinderGeometry(0.09, 0.1, 0.3, 16),
+  neck: new THREE.CylinderGeometry(0.035, 0.035, 0.08, 12),
+  head: new THREE.BoxGeometry(0.16, 0.07, 0.09),
+  nozzle: new THREE.ConeGeometry(0.025, 0.06, 10),
+};
+
+const ROOMBA_RES = {
+  shell: new THREE.MeshStandardMaterial({
+    color: CONFIG.colors.hazards.roomba,
+    roughness: 0.35,
+    metalness: 0.1,
+  }),
+  trim: new THREE.MeshStandardMaterial({ color: 0x212121, roughness: 0.6 }),
+  body: new THREE.CylinderGeometry(0.38, 0.38, 0.09, 24),
+  dome: new THREE.SphereGeometry(0.16, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2),
+  wheel: new THREE.CylinderGeometry(0.035, 0.035, 0.05, 10),
+};
 
 /**
  * Local item-record builder mirroring items.js's finishItem, with
- * `hazard: true`. Shadows are enabled on every mesh, same as items.
+ * `hazard: true`. Shadows are enabled on every mesh, same as items. The
+ * `reset()` it attaches restores the record to its pristine spawn state so
+ * pooled records can be reused (task 7.2).
  */
 function finishHazard(group, type) {
   group.traverse((node) => {
     if (node.isMesh) node.castShadow = true;
   });
-  return { group, type, hit: false, hazard: true, vx: 0, vy: 0, spin: 0 };
+  const item = { group, type, hit: false, hazard: true, vx: 0, vy: 0, spin: 0 };
+  item.reset = () => {
+    item.hit = false;
+    item.vx = 0;
+    item.vy = 0;
+    item.spin = 0;
+    group.position.set(0, 0, 0);
+    group.rotation.set(0, 0, 0);
+  };
+  return item;
 }
 
 /**
@@ -45,21 +100,13 @@ export function createCucumber() {
   const group = new THREE.Group();
   group.name = 'cucumber';
 
-  const body = new THREE.Mesh(
-    new THREE.CapsuleGeometry(0.06, 0.3, 6, 12),
-    new THREE.MeshStandardMaterial({
-      color: CONFIG.colors.hazards.cucumber,
-      roughness: 0.7,
-    })
-  );
+  // Shared resources (task 7.2) — only the Mesh wrappers are per-instance.
+  const body = new THREE.Mesh(CUCUMBER_RES.body, CUCUMBER_RES.bodyMaterial);
   body.rotation.z = Math.PI / 2; // lie on its side
   body.position.y = 0.06; // capsule radius above the counter
   group.add(body);
 
-  const stem = new THREE.Mesh(
-    new THREE.SphereGeometry(0.035, 8, 8),
-    new THREE.MeshStandardMaterial({ color: 0x558b2f, roughness: 0.8 })
-  );
+  const stem = new THREE.Mesh(CUCUMBER_RES.stem, CUCUMBER_RES.stemMaterial);
   stem.position.set(0.21, 0.07, 0);
   group.add(stem);
 
@@ -73,25 +120,21 @@ export function createSprayBottle() {
   const group = new THREE.Group();
   group.name = 'sprayBottle';
 
-  const plastic = new THREE.MeshStandardMaterial({
-    color: CONFIG.colors.hazards.sprayBottle,
-    roughness: 0.4,
-  });
-  const trim = new THREE.MeshStandardMaterial({ color: 0xf5f5f5, roughness: 0.5 });
+  const { plastic, trim } = BOTTLE_RES;
 
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 0.3, 16), plastic);
+  const body = new THREE.Mesh(BOTTLE_RES.body, plastic);
   body.position.y = 0.15;
   group.add(body);
 
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.08, 12), trim);
+  const neck = new THREE.Mesh(BOTTLE_RES.neck, trim);
   neck.position.y = 0.34;
   group.add(neck);
 
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.07, 0.09), trim);
+  const head = new THREE.Mesh(BOTTLE_RES.head, trim);
   head.position.set(0.02, 0.41, 0);
   group.add(head);
 
-  const nozzle = new THREE.Mesh(new THREE.ConeGeometry(0.025, 0.06, 10), plastic);
+  const nozzle = new THREE.Mesh(BOTTLE_RES.nozzle, plastic);
   nozzle.rotation.z = -Math.PI / 2; // point along +x
   nozzle.position.set(0.13, 0.41, 0);
   group.add(nozzle);
@@ -115,27 +158,18 @@ export function createRoomba() {
   const group = new THREE.Group();
   group.name = 'roomba';
 
-  const shell = new THREE.MeshStandardMaterial({
-    color: CONFIG.colors.hazards.roomba,
-    roughness: 0.35,
-    metalness: 0.1,
-  });
-  const trim = new THREE.MeshStandardMaterial({ color: 0x212121, roughness: 0.6 });
+  const { shell, trim } = ROOMBA_RES;
 
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.09, 24), shell);
+  const body = new THREE.Mesh(ROOMBA_RES.body, shell);
   body.position.y = 0.045;
   group.add(body);
 
-  const dome = new THREE.Mesh(
-    new THREE.SphereGeometry(0.16, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2),
-    trim
-  );
+  const dome = new THREE.Mesh(ROOMBA_RES.dome, trim);
   dome.position.y = 0.09;
   group.add(dome);
 
-  const wheelGeometry = new THREE.CylinderGeometry(0.035, 0.035, 0.05, 10);
   for (const side of [-1, 1]) {
-    const wheel = new THREE.Mesh(wheelGeometry, trim);
+    const wheel = new THREE.Mesh(ROOMBA_RES.wheel, trim);
     wheel.rotation.z = Math.PI / 2;
     wheel.position.set(side * 0.36, 0.035, 0);
     group.add(wheel);
@@ -148,7 +182,7 @@ export function createRoomba() {
   // window fits between the counter edges (|x| ≤ halfWidth − footprint).
   let baseX = null;
   let dir = Math.random() < 0.5 ? -1 : 1;
-  item.update = (dt) => {
+  function patrol(dt) {
     if (baseX === null) {
       const { patrolRange } = CONFIG.hazards.roomba;
       const maxCentre =
@@ -165,6 +199,18 @@ export function createRoomba() {
       group.position.x = baseX - patrolRange;
       dir = 1;
     }
+  }
+  item.update = patrol;
+
+  // Pooled recycling (task 7.2): Game.js nulls `update` on a hazard↔cat hit,
+  // and a reused record must re-centre its patrol on the NEW spawn x — so
+  // reset restores the patrol closure and clears baseX/dir.
+  const resetRecord = item.reset;
+  item.reset = () => {
+    item.update = patrol;
+    baseX = null;
+    dir = Math.random() < 0.5 ? -1 : 1;
+    resetRecord();
   };
 
   return item;
@@ -187,6 +233,16 @@ export function createHazard(type) {
     throw new Error(`Unknown hazard type: ${type}`);
   }
   return builder();
+}
+
+/**
+ * Typed hazard pool (task 7.2): `acquire(type)` returns a record — freshly
+ * built on first use, recycled afterwards — with `reset()` restoring its
+ * pristine spawn state (including the Roomba's patrol closure). Geometries
+ * and materials are shared singletons, so pooling replaces disposal.
+ */
+export function createHazardPool() {
+  return createTypedPool(BUILDERS);
 }
 
 /**

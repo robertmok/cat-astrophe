@@ -44,6 +44,6 @@
 
 ## 7. Polish and verification
 
-- [ ] 7.1 `npm run dev` smoke test: boot scene, slide, charge/swing, whack items & build combos, take a hit, spiral to fan, game-over modal, restart — all per spec scenarios
-- [ ] 7.2 Perf pass: shadow map size, object pooling where cheap, verify smooth 60fps on a mid-range laptop
+- [x] 7.1 `npm run dev` smoke test: boot scene, slide, charge/swing, whack items & build combos, take a hit, spiral to fan, game-over modal, restart — all per spec scenarios
+- [x] 7.2 Perf pass: shadow map size, object pooling where cheap, verify smooth 60fps on a mid-range laptop
 - [x] 7.3 README: how to run, controls, scoring/combos, and the spec/openspec links

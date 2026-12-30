@@ -14,7 +14,7 @@
 // still optional — with none supplied, only items spawn.
 
 import { CONFIG } from '../config.js';
-import { createItem } from '../entities/items.js';
+import { createItem as buildItem } from '../entities/items.js';
 // Shared lane maths — hazards.js owns the single definition (task 4.5 dedupe)
 import { randomLaneX } from '../entities/hazards.js';
 
@@ -30,12 +30,23 @@ function randomInterval() {
  * @param {THREE.Scene} scene scene to add spawned item groups to
  * @param {Array} items shared item array (same one hitTest, updateHazards, and
  *   the hazard collision pass in main.js consume)
- * @param {{ spawnHazard?: (items: Array, scene: THREE.Scene) => void }} [options]
+ * @param {object} [options]
+ * @param {(items: Array, scene: THREE.Scene) => void} [options.spawnHazard]
  *   hazard spawner hook: called alongside every item spawn. Spawned hazards
  *   scroll with the counter and cull through this same update loop.
+ * @param {(type: string) => object} [options.createItem]
+ *   item factory (task 7.2): Game.js passes a pooled acquire so spawns
+ *   recycle records instead of rebuilding them; defaults to the plain builder.
+ * @param {(item: object) => void} [options.releaseItem]
+ *   recycle hook (task 7.2): called for every culled item so its record can
+ *   go back to the pool; omit to keep the old remove-only behaviour.
  */
 export function createSpawner(scene, items, options = {}) {
-  const { spawnHazard = null } = options;
+  const {
+    spawnHazard = null,
+    createItem = buildItem,
+    releaseItem = null,
+  } = options;
   const { spawnZ, despawnZ, seedSpacing } = CONFIG.spawner;
 
   let timer = randomInterval();
@@ -85,6 +96,7 @@ export function createSpawner(scene, items, options = {}) {
           if (item.group.position.y < -20) {
             scene.remove(item.group);
             items.splice(i, 1);
+            if (releaseItem) releaseItem(item);
           }
           continue;
         }
@@ -92,6 +104,7 @@ export function createSpawner(scene, items, options = {}) {
         if (item.group.position.z > despawnZ) {
           scene.remove(item.group);
           items.splice(i, 1);
+          if (releaseItem) releaseItem(item);
         }
       }
     },

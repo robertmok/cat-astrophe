@@ -3,23 +3,73 @@
 // Each builder returns the item shape consumed by the swing hit test
 // (task 2.5) and the knocked-item physics (task 3.3):
 //   { group: THREE.Group, type: string, hit: false, hazard: false,
-//     vx: 0, vy: 0, spin: 0 }
+//     vx: 0, vy: 0, spin: 0, reset() }
 // The group origin sits on the counter surface (top face at y = 0, see
 // scene/kitchen.js), so the spawner (task 3.2) only needs to place x/z.
+//
+// Perf pass (task 7.2): geometries and materials are module-level singletons
+// shared by every item of that type — created once, never disposed — and
+// despawned records are recycled through createItemPool() instead of being
+// torn down and rebuilt each spawn.
 
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
+import { createTypedPool } from '../game/objectPool.js';
+
+// --- Shared GPU resources (task 7.2) ----------------------------------------
+// One geometry + material per visual part, built at module load and reused
+// for the page's lifetime. Spawning then costs only the Group/Mesh wrappers.
+
+const MUG_RES = {
+  ceramic: new THREE.MeshStandardMaterial({
+    color: CONFIG.colors.items.mug,
+    roughness: 0.35,
+  }),
+  body: new THREE.CylinderGeometry(0.22, 0.2, 0.5, 16),
+  handle: new THREE.TorusGeometry(0.13, 0.035, 8, 16),
+};
+
+const GLASS_RES = {
+  glass: new THREE.MeshStandardMaterial({
+    color: CONFIG.colors.items.wineGlass,
+    roughness: 0.15,
+    metalness: 0.1,
+    transparent: true,
+    opacity: 0.85,
+  }),
+  stem: new THREE.CylinderGeometry(0.035, 0.035, 0.5, 8),
+  cup: new THREE.ConeGeometry(0.2, 0.5, 16),
+};
+
+const PLATE_RES = {
+  ceramic: new THREE.MeshStandardMaterial({
+    color: CONFIG.colors.items.plate,
+    roughness: 0.3,
+  }),
+  disc: new THREE.CylinderGeometry(0.42, 0.34, 0.07, 24),
+};
 
 /**
  * Shared finisher: enables shadow casting on every mesh and wraps the group
  * in the item contract. `hazard: false` keeps hitTest's hazard check honest
- * for items (task 4.x hazards will carry `hazard: true`).
+ * for items (task 4.x hazards will carry `hazard: true`). The `reset()` it
+ * attaches restores the record to its pristine spawn state so pooled records
+ * can be reused (task 7.2).
  */
 function finishItem(group, type) {
   group.traverse((node) => {
     if (node.isMesh) node.castShadow = true;
   });
-  return { group, type, hit: false, hazard: false, vx: 0, vy: 0, spin: 0 };
+  const item = { group, type, hit: false, hazard: false, vx: 0, vy: 0, spin: 0 };
+  item.reset = () => {
+    item.hit = false;
+    item.vx = 0;
+    item.vy = 0;
+    item.spin = 0;
+    group.position.set(0, 0, 0);
+    group.rotation.set(0, 0, 0);
+  };
+  return item;
 }
 
 /** Mug: cylinder body + torus handle, warm red ceramic. */
@@ -27,18 +77,14 @@ export function createMug() {
   const group = new THREE.Group();
   group.name = 'mug';
 
-  const ceramic = new THREE.MeshStandardMaterial({
-    color: CONFIG.colors.items.mug,
-    roughness: 0.35,
-  });
-
-  // Body: slightly tapered cylinder resting on the counter.
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.2, 0.5, 16), ceramic);
+  // Body: slightly tapered cylinder resting on the counter (shared resources,
+  // task 7.2 — only the Mesh wrapper is per-instance).
+  const body = new THREE.Mesh(MUG_RES.body, MUG_RES.ceramic);
   body.position.y = 0.25;
   group.add(body);
 
   // Handle: torus ring on the +x side, plane vertical so it reads as a handle.
-  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.035, 8, 16), ceramic);
+  const handle = new THREE.Mesh(MUG_RES.handle, MUG_RES.ceramic);
   handle.position.set(0.24, 0.27, 0);
   group.add(handle);
 
@@ -50,22 +96,14 @@ export function createWineGlass() {
   const group = new THREE.Group();
   group.name = 'wineGlass';
 
-  const glass = new THREE.MeshStandardMaterial({
-    color: CONFIG.colors.items.wineGlass,
-    roughness: 0.15,
-    metalness: 0.1,
-    transparent: true,
-    opacity: 0.85,
-  });
-
-  // Stem: thin cylinder standing on the counter.
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.5, 8), glass);
+  // Stem: thin cylinder standing on the counter (shared resources, task 7.2).
+  const stem = new THREE.Mesh(GLASS_RES.stem, GLASS_RES.glass);
   stem.position.y = 0.25;
   group.add(stem);
 
   // Cup: cone flipped tip-down so its point meets the stem top (y = 0.5),
   // rim opening up at y = 1.0.
-  const cup = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.5, 16), glass);
+  const cup = new THREE.Mesh(GLASS_RES.cup, GLASS_RES.glass);
   cup.rotation.x = Math.PI;
   cup.position.y = 0.75;
   group.add(cup);
@@ -78,13 +116,9 @@ export function createPlate() {
   const group = new THREE.Group();
   group.name = 'plate';
 
-  const ceramic = new THREE.MeshStandardMaterial({
-    color: CONFIG.colors.items.plate,
-    roughness: 0.3,
-  });
-
-  // Wider at the top than the bottom: reads as a shallow dish, not a drum.
-  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.34, 0.07, 24), ceramic);
+  // Wider at the top than the bottom: reads as a shallow dish, not a drum
+  // (shared resources, task 7.2).
+  const disc = new THREE.Mesh(PLATE_RES.disc, PLATE_RES.ceramic);
   disc.position.y = 0.035; // bottom face flush with the counter
   group.add(disc);
 
@@ -133,27 +167,13 @@ export function updateItemPhysics(item, dt) {
 }
 
 /**
- * Free GPU resources for a despawned item. Geometries and materials are
- * created per item inside each builder, so they are safe to dispose here;
- * a seen-set guards against double-dispose if an item is removed twice.
- * @param {THREE.Object3D} group - the item's group root
+ * Typed item pool (task 7.2): `acquire(type)` returns a record — freshly
+ * built on first use, recycled afterwards — reset to its pristine spawn state;
+ * `release(item)` parks a despawned record for reuse. Geometries and materials
+ * are shared singletons (see the *_RES tables above), so pooling replaces
+ * disposal: after the pool warms up, spawning allocates nothing but the
+ * Group/Mesh wrappers, and nothing ever needs disposing.
  */
-export function disposeItem(group) {
-  const seen = new Set();
-  group.traverse((node) => {
-    if (!node.isMesh) return;
-    if (node.geometry && !seen.has(node.geometry)) {
-      seen.add(node.geometry);
-      node.geometry.dispose();
-    }
-    const materials = Array.isArray(node.material)
-      ? node.material
-      : [node.material];
-    for (const material of materials) {
-      if (material && !seen.has(material)) {
-        seen.add(material);
-        material.dispose();
-      }
-    }
-  });
+export function createItemPool() {
+  return createTypedPool(BUILDERS);
 }
