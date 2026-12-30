@@ -14,6 +14,8 @@ export function createCat() {
   group.name = 'cat';
   // PLAYER_Z: the cat holds a fixed z while the world scrolls past (tasks 1.5+).
   group.position.set(0, 0, 2);
+  // Start pose snapshot, restored by reset() on restart (task 5.2).
+  const startPos = group.position.clone();
 
   const fur = new THREE.MeshStandardMaterial({ color: CONFIG.colors.cat.fur });
   const darkFur = new THREE.MeshStandardMaterial({ color: CONFIG.colors.cat.darkFur });
@@ -147,6 +149,21 @@ export function createCat() {
   // spiral of shrinking radius carries the tumble. Game's cat-hit state
   // drives this via startSpiral() and watches isSpiraling() to know when
   // the cat has landed.
+  // Return the cat to its start pose for a fresh run (task 5.2): cancels an
+  // in-flight spiral, clears the invulnerability blink (restoring fur colours),
+  // and resets position/rotation of the group and its animated pivots.
+  function reset() {
+    spiral = null;
+    invulnT = 0;
+    blinkT = 0;
+    fur.color.setHex(furColor);
+    darkFur.color.setHex(darkFurColor);
+    group.position.copy(startPos);
+    group.rotation.set(0, 0, 0);
+    pawPivot.rotation.set(0, 0, 0);
+    tailPivot.rotation.set(0, 0, 0);
+  }
+
   function startSpiral() {
     if (spiral) return;
     spiral = { t: 0, startX: group.position.x, startZ: group.position.z };
@@ -185,5 +202,5 @@ export function createCat() {
     }
   }
 
-  return { group, body, head, tailPivot, pawPivot, update, hitFlash, startSpiral, isSpiraling };
+  return { group, body, head, tailPivot, pawPivot, update, hitFlash, startSpiral, isSpiraling, reset };
 }

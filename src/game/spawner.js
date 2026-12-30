@@ -50,10 +50,15 @@ export function createSpawner(scene, items, options = {}) {
   }
 
   // Seed a few items down the counter so the run has immediate action instead
-  // of an empty stretch while the first interval elapses.
-  for (let z = spawnZ; z < 0; z += seedSpacing) {
-    spawnAt(z);
+  // of an empty stretch while the first interval elapses. Re-run on restart
+  // (task 5.2) once the counter has been cleared, so a fresh run looks like a
+  // fresh boot rather than an empty stretch.
+  function seed() {
+    for (let z = spawnZ; z < 0; z += seedSpacing) {
+      spawnAt(z);
+    }
   }
+  seed();
 
   return {
     /**
@@ -95,5 +100,8 @@ export function createSpawner(scene, items, options = {}) {
     reset() {
       timer = randomInterval();
     },
+
+    /** Re-seed the counter with fresh items (task 5.2 restart). */
+    seed,
   };
 }

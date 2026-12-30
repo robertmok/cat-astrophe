@@ -289,6 +289,53 @@ export function createGame({ mount, onStateChange, onGameOver } = {}) {
     onGameOver?.(report);
   }
 
+  // --- Restart (task 5.2) ---
+  // Reset the run to a fresh state: clear every spawned item/hazard (and free
+  // its GPU resources), reset score/combo/lives and the cat's pose, dismiss
+  // the report-card modal, and resume the loop. No listeners are re-registered
+  // — the input listeners from createInput live for the page lifetime, so a
+  // restart only resets state; nothing accumulates across runs.
+  function restart() {
+    // Clear the counter: remove every spawned item/hazard from the scene and
+    // dispose its per-instance geometries/materials (tasks 3.x/4.x).
+    for (const item of items) {
+      scene.remove(item.group);
+      disposeItem(item.group);
+    }
+    items.length = 0;
+
+    // Fresh run state (high score persists inside ScoreSystem).
+    scoreSystem.reset(); // score 0, combo 1x, best combo 1
+    lives = CONFIG.hazards.lives; // back to 3 lives
+    hitInvulnT = 0;
+    lateralSpeed = 0;
+
+    // Cancel any in-flight charge/swing so a held key doesn't carry over.
+    paw.charging = false;
+    paw.swinging = false;
+    paw.charge = 0;
+    paw.cooldown = 0;
+    paw.connected = false;
+
+    // Cat back to its start pose (also cancels an in-flight spiral).
+    cat.reset();
+
+    // Fresh spawn layout: reset the rate-limited timer and re-seed items down
+    // the counter so the new run has immediate action, like a fresh boot.
+    spawner.reset();
+    spawner.seed();
+
+    // Dismiss the report-card modal if it's showing. The button wiring itself
+    // belongs to task 6.2; restart owns the hide so the modal can never
+    // outlive the run it belongs to.
+    const modal = document.getElementById('report-card');
+    if (modal) modal.classList.add('hidden');
+
+    setState('playing');
+    loop.resetTime(); // next frame reports dt 0 — no teleport on resume
+    loop.start();     // no-op if the loop is somehow already running
+  }
+
   // --- Frame update (task 5.1) ---
   // Called by GameLoop with a clamped delta. During `cat-hit` the world keeps
   // scrolling and physics keep integrating (the scene stays alive and the
@@ -343,6 +390,8 @@ export function createGame({ mount, onStateChange, onGameOver } = {}) {
     stop() {
       loop.stop();
     },
+    /** Reset to a fresh run and resume play (task 5.2; button wiring: 6.2). */
+    restart,
     getState() {
       return state;
     },
