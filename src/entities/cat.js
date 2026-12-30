@@ -90,9 +90,17 @@ export function createCat() {
   // blinks white and hazards cannot cost another life.
   let invulnT = 0;
   let blinkT = 0;
+  // Spiral launch (task 4.3): null while grounded; an object while the cat
+  // arcs up to the ceiling fan and back down (driven by Game's cat-hit state).
+  let spiral = null;
 
   function update(dt, lateralSpeed = 0) {
     elapsed += dt;
+
+    if (spiral) {
+      updateSpiral(dt);
+      return; // pose animations pause mid-flight; the spiral owns the group
+    }
 
     // Tail sway: idle undulation + extra swing while sliding
     tailPivot.rotation.y = Math.sin(elapsed * 3) * 0.25;
@@ -125,11 +133,57 @@ export function createCat() {
   }
 
   // Start a post-hit invulnerability window: the cat blinks white for
-  // `duration` seconds (task 4.4); main.js skips hazard collisions meanwhile.
+  // `duration` seconds (task 4.4); the Game coordinator skips hazard
+  // collisions meanwhile.
   function hitFlash(duration) {
     invulnT = duration;
     blinkT = 0;
   }
 
-  return { group, body, head, tailPivot, pawPivot, update, hitFlash };
+  // --- Spiral launch (task 4.3) ---
+  // The cat arcs up toward the ceiling fan, tumbles a couple of
+  // revolutions, then drops back onto the counter at the same spot. Purely
+  // kinematic: a sine arc lifts the cat to the fan apex while a horizontal
+  // spiral of shrinking radius carries the tumble. Game's cat-hit state
+  // drives this via startSpiral() and watches isSpiraling() to know when
+  // the cat has landed.
+  function startSpiral() {
+    if (spiral) return;
+    spiral = { t: 0, startX: group.position.x, startZ: group.position.z };
+    group.rotation.set(0, 0, 0);
+  }
+
+  function isSpiraling() {
+    return spiral !== null;
+  }
+
+  function updateSpiral(dt) {
+    const { duration, apexHeight, turns, radius } = CONFIG.hazards.spiral;
+    const { startX, startZ } = spiral;
+    spiral.t += dt;
+    const t = Math.min(spiral.t / duration, 1);
+
+    // Sine arc: 0 at launch and landing, 1 (apex) at the midpoint.
+    const arc = Math.sin(t * Math.PI);
+    group.position.y = apexHeight * arc;
+
+    // Inward spiral in the x/z plane, radius shrinking to zero on landing.
+    const angle = t * turns * Math.PI * 2;
+    const r = radius * arc;
+    group.position.x = startX + Math.cos(angle) * r;
+    group.position.z = startZ + Math.sin(angle) * r;
+
+    // Fast tumble while airborne — reads as cartoon comedy, not violence.
+    group.rotation.y = angle;
+    group.rotation.z = Math.sin(t * Math.PI * 4) * 0.35 * arc;
+
+    if (t >= 1) {
+      // Land exactly where the spiral began.
+      spiral = null;
+      group.position.set(startX, 0, startZ);
+      group.rotation.set(0, 0, 0);
+    }
+  }
+
+  return { group, body, head, tailPivot, pawPivot, update, hitFlash, startSpiral, isSpiraling };
 }

@@ -83,6 +83,13 @@ export const CONFIG = {
       sprayBottle: 0.25,
       roomba: 0.4,
     },
+    // --- Cat spiral launch (tasks 4.3 / 5.1) ---
+    spiral: {
+      duration: 1.4, // seconds for the full up-and-back spiral arc
+      apexHeight: 5.2, // matches kitchen.fanHeight — the cat spirals up to the fan
+      turns: 2.5, // full revolutions during the arc
+      radius: 0.8, // horizontal spiral radius at the apex, shrinking to 0 on landing
+    },
   },
 
   // --- Palette ---

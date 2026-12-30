@@ -33,7 +33,7 @@
 
 ## 5. Core loop and game-over flow (game-core: Game over and restart)
 
-- [ ] 5.1 Build core game coordinators (`src/core/Game.js`, `src/core/GameLoop.js`): `requestAnimationFrame` delta loop and playing / cat-hit (animation) / game-over state transitions; halt updates on game-over
+- [x] 5.1 Build core game coordinators (`src/core/Game.js`, `src/core/GameLoop.js`): `requestAnimationFrame` delta loop and playing / cat-hit (animation) / game-over state transitions; halt updates on game-over
 - [ ] 5.2 Restart: clear spawned objects, reset score/combo/lives/cat position, hide modal, resume loop cleanly (no leaked listeners or objects)
 
 ## 6. HUD and persistence (hud-and-persistence)
