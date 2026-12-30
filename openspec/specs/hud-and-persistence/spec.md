@@ -1,7 +1,8 @@
 # hud-and-persistence Specification
 
 ## Purpose
-TBD - created by archiving change cat-astrophe-kitchen-chaos. Update Purpose after archive.
+
+Define the player-facing feedback layer of Cat-astrophe that sits on top of the core game loop. This capability covers the HTML/CSS overlay HUD showing the current score, active combo multiplier, and remaining lives as yarn-ball icons; the "Bad Kitty" report-card modal presented on game over with final score, best combo, and high score; and persistence of the high score in localStorage so the player's best run survives page reloads.
 
 ## Requirements
 

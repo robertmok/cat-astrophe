@@ -1,29 +1,23 @@
 # game-core Specification
 
 ## Purpose
-TBD - created by archiving change cat-astrophe-kitchen-chaos. Update Purpose after archive.
+
+Define the core gameplay of Cat-astrophe, a Three.js endless runner in which a stylized cat slides laterally across an endless kitchen counter viewed from a fixed behind-and-above third-person camera. This capability covers the procedural 3D scene (counter, backsplash, cabinets, spinning ceiling fan), the control scheme (arrow-key sliding plus a chargeable Spacebar paw swipe), scoring items and combo multipliers, hazard collisions with three lives and invulnerability windows, and the game-over/restart loop. All geometry is generated from Three.js primitives with no external model files.
 
 ## Requirements
 
 ### Requirement: Scene and camera setup
 
 The game SHALL render a Three.js scene containing a stylized cat positioned
-in front of the camera's viewpoint on an endless kitchen counter, and the camera
+in front of the camera's viewpoint on an endless kitchen counter. The camera
 SHALL be placed behind and slightly above the cat in a fixed third-person
-perspective that tracks the cat's horizontal position with damping. The scene
-SHALL include procedural kitchen context: a tiled backsplash, overhead
-cabinets, warm directional lighting with enabled shadows plus ambient light,
-and a spinning 3D ceiling fan located above the counter in front of the cat.
-All geometry MUST be generated from Three.js primitives (box, cylinder,
-sphere, cone, torus); no external model files MAY be loaded.
+perspective that tracks the cat's horizontal position with damping.
 
 #### Scenario: Game boots into the scene
 
 - **GIVEN** the dev server is running and the page is loaded
 - **WHEN** the initial render completes
 - **THEN** the cat is visible on a marble/granite counter from a behind-and-above camera angle
-- **AND** the backsplash, cabinets, and ceiling fan are visible
-- **AND** the ceiling fan is spinning
 
 #### Scenario: Camera follows horizontal movement
 
@@ -31,6 +25,32 @@ sphere, cone, torus); no external model files MAY be loaded.
 - **WHEN** the cat slides to the right edge of the counter
 - **THEN** the camera eases to keep the cat centered in a third-person view
 - **AND** forward motion is conveyed by the kitchen set and objects scrolling toward the camera
+
+### Requirement: Procedural kitchen context
+
+The scene SHALL include procedural kitchen context around the counter: a
+tiled backsplash, overhead cabinets, and a spinning 3D ceiling fan located
+above the counter in front of the cat. Lighting SHALL use a warm directional
+light with enabled shadows plus an ambient light.
+
+#### Scenario: Kitchen set is visible at boot
+
+- **GIVEN** the dev server is running and the page is loaded
+- **WHEN** the initial render completes
+- **THEN** the backsplash, cabinets, and ceiling fan are visible
+- **AND** the ceiling fan is spinning
+
+### Requirement: Primitive-only geometry
+
+All geometry in the scene MUST be generated from Three.js primitives (box,
+cylinder, sphere, cone, torus); no external model files MAY be loaded.
+
+#### Scenario: Scene loads without external assets
+
+- **GIVEN** the dev server is running with no external model files in the project
+- **WHEN** the page loads and the scene initializes
+- **THEN** every rendered mesh is built from Three.js primitives
+- **AND** the network tab shows no requests for model files
 
 ### Requirement: Lateral sliding control
 
@@ -97,15 +117,32 @@ SHALL reset the combo multiplier.
 - **WHEN** it exits the play area
 - **THEN** it is removed from the scene without affecting score or lives
 
-### Requirement: Hazards and lives
+### Requirement: Hazard spawning and behavior
 
-Green cucumbers, spray bottles, and moving Roomba hazards (low cylinders that
-patrol side-to-side) SHALL spawn on the counter. Hazards SHALL ignore paw swipes
-and remain dangerous until they pass behind the cat. Colliding with any hazard
-SHALL deduct one of three lives, trigger a comical upward spiral animation
-launching the cat toward the ceiling fan, reset the active combo, and grant a
-brief invulnerability period after landing. The Roomba SHALL move side-to-side
+Green cucumbers, spray bottles, and Roomba hazards (low cylinders) SHALL
+spawn on the counter. Hazards SHALL ignore paw swipes and remain dangerous
+until they pass behind the cat. The Roomba SHALL move side-to-side
 independently of the scroll while on the counter.
+
+#### Scenario: Swipes do not affect hazards
+
+- **GIVEN** a hazard is within paw reach in front of the cat
+- **WHEN** the player releases a paw swipe
+- **THEN** the hazard is not knocked back, whacked, or despawned
+- **AND** it remains dangerous to the cat
+
+#### Scenario: Roomba patrol
+
+- **GIVEN** a Roomba is active on the counter
+- **WHEN** it moves down the counter toward the player
+- **THEN** it patrols side-to-side within the counter bounds while approaching the player
+
+### Requirement: Hazard collision and lives
+
+Colliding with any hazard SHALL deduct one of three lives, trigger a comical
+upward spiral animation launching the cat toward the ceiling fan, and reset
+the active combo. The cat SHALL be granted a brief invulnerability period
+after the animation completes.
 
 #### Scenario: Hazard collision
 
@@ -120,12 +157,6 @@ independently of the scroll while on the counter.
 - **GIVEN** the cat is in its brief post-hit invulnerable window
 - **WHEN** it overlaps a hazard again
 - **THEN** no additional life is lost and no second spiral triggers
-
-#### Scenario: Roomba patrol
-
-- **GIVEN** a Roomba is active on the counter
-- **WHEN** it moves down the counter toward the player
-- **THEN** it patrols side-to-side within the counter bounds while approaching the player
 
 ### Requirement: Game over and restart
 
