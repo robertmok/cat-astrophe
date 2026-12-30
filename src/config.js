@@ -16,7 +16,11 @@ export const CONFIG = {
     baseSpeed: 6.0, // counter-world units per second
     segmentLength: 16, // length of one recyclable kitchen segment
     segmentCount: 6, // segments kept alive; covers +L behind to -(count-2)*L ahead
-    recycleMargin: 14, // segments fully past this +z (behind the camera) wrap around
+    // Segment centres past this +z wrap around. Must exceed the camera's z
+    // (cat z 2 + camera.offset.z 7.5 = 9.5) plus half a segment length (8),
+    // i.e. > 17.5, so a segment is fully behind the camera before it
+    // teleports — otherwise its near edge pops at the screen edge.
+    recycleMargin: 20,
   },
 
   // --- Item spawning (task 3.2) ---
@@ -26,6 +30,13 @@ export const CONFIG = {
     intervalMin: 0.8, // min seconds between spawns (rate limiting)
     intervalMax: 1.6, // max seconds between spawns
     seedSpacing: 15, // z-gap between items pre-placed at boot
+    // --- Non-overlapping spawn placement (game-improvements task 3.x) ---
+    // Minimum center-to-center separation for a new spawn: exceeds the largest
+    // item/hazard extents (roomba 0.4 half + plate/mug radius + margin) so two
+    // records never intersect at spawn time.
+    clearanceX: 1.2,
+    clearanceZ: 4.0,
+    overlapRetries: 8, // bounded lane re-picks before the max-separation fallback
   },
 
   // --- Cat lateral movement (task 2.x) ---
@@ -61,6 +72,12 @@ export const CONFIG = {
     ceilingHeight: 6.0,
     fanHeight: 5.2, // spinning ceiling fan hub height
     fanSpeed: 4.0, // radians per second
+    // Side walls (game-improvements task 2.x): clear air between each counter
+    // edge and the wall's inner face. This gap reads as the floor between the
+    // counter and each wall, so it stays comfortably wide. The overhead
+    // cabinets hang flush against the wall's inner face (see createCabinets).
+    wallGap: 2.5,
+    wallThickness: 0.3,
   },
 
   // --- Hazard spawning (task 4.1) ---
@@ -118,6 +135,12 @@ export const CONFIG = {
       cucumber: 0x7cb342, // garden green
       sprayBottle: 0x26a69a, // teal plastic body
       roomba: 0x4a4a4a, // charcoal disc
+    },
+    // Side walls + cabinet detail (game-improvements task 2.x)
+    kitchen: {
+      wall: 0xe8dcc8, // warm cream plaster
+      cabinetDoor: 0x5f4632, // recessed door panels, darker than the cabinet body
+      cabinetHandle: 0xc9a24b, // brass pull handles
     },
     ambientLight: 0xfff2e0,
     sunLight: 0xfff0dd,

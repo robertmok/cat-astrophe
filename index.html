@@ -13,7 +13,7 @@
     <!-- HUD overlay: score, combo multiplier, three yarn-ball lives.
          Populated/updated by the HUD module; static markup here so the
          scaffold renders without any JS wiring yet. -->
-    <div id="hud">
+    <div id="hud" class="hidden">
       <div id="hud-stats">
         <div id="score" class="hud-value">0</div>
         <div id="combo" class="hud-combo hidden">&times;1</div>
@@ -22,6 +22,87 @@
         <span class="yarn-ball"></span>
         <span class="yarn-ball"></span>
         <span class="yarn-ball"></span>
+      </div>
+    </div>
+
+    <!-- Title screen: shown on boot, dismissed by the Start action
+         (task 1.1). Instructions cover controls, scoring, and hazards. -->
+    <div
+      id="title-screen"
+      class="modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="title-heading"
+    >
+      <div class="report-card">
+        <!-- Cute cat mascot (decorative; the heading carries the text). -->
+        <svg
+          class="cat-face"
+          viewBox="0 0 120 108"
+          width="116"
+          height="104"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path d="M24 42 L15 6 L51 25 Z" fill="#f5a35c" />
+          <path d="M27 35 L21 13 L43 25 Z" fill="#ffc9d3" />
+          <path d="M96 42 L105 6 L69 25 Z" fill="#f5a35c" />
+          <path d="M93 35 L99 13 L77 25 Z" fill="#ffc9d3" />
+          <ellipse cx="60" cy="64" rx="45" ry="41" fill="#f5a35c" />
+          <path
+            d="M52 26 q-1 7 -3 11 M60 24 q0 8 0 12 M68 26 q1 7 3 11"
+            stroke="#d9822b"
+            stroke-width="3"
+            fill="none"
+            stroke-linecap="round"
+          />
+          <g class="cat-eyes">
+            <ellipse cx="44" cy="60" rx="6" ry="8.5" fill="#3a2a1a" />
+            <ellipse cx="76" cy="60" rx="6" ry="8.5" fill="#3a2a1a" />
+            <circle cx="46" cy="57" r="2.3" fill="#fff" />
+            <circle cx="78" cy="57" r="2.3" fill="#fff" />
+          </g>
+          <ellipse cx="30" cy="74" rx="7" ry="4.5" fill="#ffb3ba" opacity="0.85" />
+          <ellipse cx="90" cy="74" rx="7" ry="4.5" fill="#ffb3ba" opacity="0.85" />
+          <path
+            d="M55 71 h10 l-5 7 Z"
+            fill="#ff8fa3"
+            stroke="#ff8fa3"
+            stroke-width="2"
+            stroke-linejoin="round"
+          />
+          <path
+            d="M60 79 q-3 5 -8 3 M60 79 q3 5 8 3"
+            stroke="#3a2a1a"
+            stroke-width="2.5"
+            fill="none"
+            stroke-linecap="round"
+          />
+          <g stroke="#8a5a33" stroke-width="2" stroke-linecap="round" opacity="0.75">
+            <path d="M8 58 L27 61 M8 70 L27 68 M11 81 L28 75" />
+            <path d="M112 58 L93 61 M112 70 L93 68 M109 81 L92 75" />
+          </g>
+        </svg>
+        <h1 id="title-heading">Cat-astrophe</h1>
+        <p class="report-subtitle">Kitchen Chaos</p>
+        <div class="instructions">
+          <h2>How to Play</h2>
+          <p><strong>Slide:</strong> Left / Right arrow keys (or A / D)</p>
+          <p>
+            <strong>Swipe:</strong> Hold <kbd>Space</kbd> to charge the paw,
+            release to swing
+          </p>
+          <p>
+            <strong>Score:</strong> Whack mugs, wine glasses, and plates —
+            chain hits for combo multipliers
+          </p>
+          <p>
+            <strong>Avoid:</strong> Cucumbers, spray bottles, and Roombas —
+            one touch costs a life
+          </p>
+        </div>
+        <button id="start-btn" type="button">Start</button>
+        <p class="hint">or press Enter / Space</p>
       </div>
     </div>
 

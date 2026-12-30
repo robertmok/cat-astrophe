@@ -15,8 +15,9 @@
 
 import { CONFIG } from '../config.js';
 import { createItem as buildItem } from '../entities/items.js';
-// Shared lane maths — hazards.js owns the single definition (task 4.5 dedupe)
-import { randomLaneX } from '../entities/hazards.js';
+// Shared lane maths — hazards.js owns the single definition (task 4.5 dedupe),
+// including the overlap-aware findSpawnX (game-improvements task 3.3).
+import { findSpawnX } from '../entities/hazards.js';
 
 const ITEM_TYPES = ['mug', 'wineGlass', 'plate'];
 
@@ -54,7 +55,7 @@ export function createSpawner(scene, items, options = {}) {
   function spawnAt(z) {
     const type = ITEM_TYPES[Math.floor(Math.random() * ITEM_TYPES.length)];
     const item = createItem(type);
-    item.group.position.set(randomLaneX(), 0, z);
+    item.group.position.set(findSpawnX(items, z), 0, z);
     scene.add(item.group);
     items.push(item);
     return item;

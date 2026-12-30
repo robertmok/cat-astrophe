@@ -101,6 +101,28 @@ route their x selection through it.
 - The seed pass (`seed()` at 15-unit spacing) already exceeds `clearanceZ`,
   so it keeps working unchanged through the same helper.
 
+## Post-review refinements
+
+Applied after implementation feedback, before archive:
+
+- **Title-screen styling diverged from Decision 1's report-card mirror.** Per
+  player feedback the title screen became a pastel takeover instead of the
+  report-card look: soft peach→pink→sky gradient backdrop with the kitchen
+  faintly visible behind, a decorative inline-SVG cat mascot with bob/blink
+  animation (disabled under `prefers-reduced-motion`), gradient-clipped
+  rounded title type, and a pill Start button. All rules are scoped under
+  `#title-screen` so the game-over report card keeps its dark-modal look.
+- **Short-viewport handling added.** The shared `.modal` now scrolls
+  (`overflow-y: auto`) and the card centers via `margin: auto` instead of flex
+  `align-items: center`, which clipped overflowing content off-screen; a
+  `max-height: 720px` media query compresses the title card. Captured as the
+  "Title screen stays usable on short viewports" scenario in the
+  `title-screen` spec delta.
+- **Backsplash tiles moved (refines Decision 2's "keep as is").** The tiles
+  originally sat at `±(halfWidth + 0.35)`, floating inside the new wall gap;
+  they now sit flush on the walls' inner faces, and the end wall was
+  repositioned/resized so the corridor closes cleanly at the vanishing point.
+
 ## Risks / Trade-offs
 
 - [Title state bypass] Other code paths (`window.game` debug use, `hud.bind`)

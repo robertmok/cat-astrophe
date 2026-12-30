@@ -94,6 +94,50 @@ export function randomLaneX() {
 }
 
 /**
+ * Overlap-aware spawn x (game-improvements task 3.2). Picks a lane centre, but
+ * rejects any candidate that would sit within `clearanceZ` in z **and**
+ * `clearanceX` laterally of a record already in the shared `items` array at
+ * the spawn depth. Bounded retries (`overlapRetries`); if every candidate is
+ * blocked, falls back to the candidate with the largest minimum separation so
+ * placement degrades gracefully instead of looping forever.
+ *
+ * Lives beside randomLaneX because this module owns the lane maths, and both
+ * the spawner's item placement and the hazard spawn hook push into the same
+ * items array — one check covers items and hazards alike.
+ *
+ * @param {Array} items shared record array (items + hazards)
+ * @param {number} z spawn depth the new record will occupy
+ * @returns {number} x position for the new record
+ */
+export function findSpawnX(items, z) {
+  const { clearanceX, clearanceZ, overlapRetries } = CONFIG.spawner;
+  let best = randomLaneX();
+  let bestSeparation = -Infinity;
+
+  for (let attempt = 0; attempt < overlapRetries; attempt += 1) {
+    const x = randomLaneX();
+
+    let blocked = false;
+    let minSeparation = Infinity;
+    for (const item of items) {
+      if (Math.abs(item.group.position.z - z) >= clearanceZ) continue;
+      const separation = Math.abs(item.group.position.x - x);
+      if (separation < clearanceX) blocked = true;
+      if (separation < minSeparation) minSeparation = separation;
+    }
+
+    if (!blocked) return x;
+    if (minSeparation > bestSeparation) {
+      bestSeparation = minSeparation;
+      best = x;
+    }
+  }
+
+  // Every retry collided — take the most-separated candidate found.
+  return best;
+}
+
+/**
  * Green cucumber: a capsule lying on its side, plus a darker stem cap.
  */
 export function createCucumber() {

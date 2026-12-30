@@ -21,7 +21,29 @@ const game = createGame({
 // Wire the restart button and start the live HUD sync (score, combo, lives).
 hud.bind(game);
 
-game.start();
+// --- Title screen wiring (game-improvements task 1.4) ---
+// The game boots into the `title` state; gameplay only begins when the player
+// activates Start (click/tap) or presses Enter/Space. Gameplay keys are inert
+// before that because every gameplay guard in Game.js checks state === 'playing'.
+const startBtn = document.getElementById('start-btn');
+
+function beginRun() {
+  if (game.getState() !== 'title') return;
+  game.beginRun();
+}
+
+startBtn.addEventListener('click', beginRun);
+
+window.addEventListener('keydown', (event) => {
+  if (event.repeat) return;
+  if (event.code === 'Enter' || event.code === 'Space') {
+    event.preventDefault(); // don't scroll or re-trigger a focused button
+    beginRun();
+  }
+});
+
+// Keyboard players land on Start immediately.
+startBtn.focus();
 
 // Handy for debugging from the console.
 window.game = game;

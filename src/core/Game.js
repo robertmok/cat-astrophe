@@ -3,6 +3,11 @@
 // Owns the scene graph, the entities, and every subsystem, and drives the run
 // through an explicit state machine:
 //
+//   title     — pre-play: the DOM title screen (index.html #title-screen) is
+//               showing, the loop is not running, and gameplay input is inert
+//               (every gameplay guard checks state !== 'playing'). The Start
+//               action calls beginRun(), which dismisses the overlay, reveals
+//               the HUD, and starts the run.
 //   playing  — full simulation: input, paw, spawning, collisions, scoring
 //   cat-hit  — a hazard connected: the cat spirals up to the ceiling fan and
 //              back (cat.js). The world keeps scrolling so the scene stays
@@ -26,7 +31,7 @@ import { createChargeIndicator } from '../scene/chargeIndicator.js';
 import { createCat } from '../entities/cat.js';
 import { createSpawner } from '../game/spawner.js';
 import { createScoreSystem } from '../game/ScoreSystem.js';
-import { createHazardPool, updateHazards, randomLaneX } from '../entities/hazards.js';
+import { createHazardPool, updateHazards, findSpawnX } from '../entities/hazards.js';
 import { updateItemPhysics, createItemPool } from '../entities/items.js';
 import { createInput } from '../input.js';
 import { createGameLoop } from './GameLoop.js';
@@ -65,12 +70,19 @@ export function createGame({ mount, onStateChange, onGameOver } = {}) {
   //     multiplier, and a guarded localStorage high score ---
   const scoreSystem = createScoreSystem();
 
-  // --- State machine (task 5.1) ---
-  let state = 'playing';
+  // --- State machine (task 5.1; title state: game-improvements task 1.3) ---
+  let state = 'title';
   let lives = CONFIG.hazards.lives;
   // Seconds of invulnerability left after the cat lands from a hit; blocks
   // re-hits while the white blink plays (task 4.4).
   let hitInvulnT = 0;
+
+  // --- Title-screen attract mode ---
+  // While the title screen is up the kitchen keeps scrolling as a live backdrop
+  // (no more black frame before the game starts), but the cat hides — the
+  // camera stays locked to its position so the counter view doesn't jump when
+  // the run begins.
+  cat.group.visible = false;
 
   function setState(next) {
     state = next;
@@ -233,7 +245,10 @@ export function createGame({ mount, onStateChange, onGameOver } = {}) {
     if (Math.random() >= spawnChance) return;
     const type = types[Math.floor(Math.random() * types.length)];
     const item = hazardPool.acquire(type);
-    item.group.position.set(randomLaneX(), 0, CONFIG.spawner.spawnZ);
+    // Overlap-aware placement (game-improvements task 3.3): hazards share the
+    // items array with scoring items, so findSpawnX keeps them from stacking
+    // on a record already sitting at the spawn depth.
+    item.group.position.set(findSpawnX(items, CONFIG.spawner.spawnZ), 0, CONFIG.spawner.spawnZ);
     scene.add(item.group);
     items.push(item);
   }
@@ -333,6 +348,7 @@ export function createGame({ mount, onStateChange, onGameOver } = {}) {
 
     // Cat back to its start pose (also cancels an in-flight spiral).
     cat.reset();
+    cat.group.visible = true; // reveal the cat now that the run is live
 
     // Fresh spawn layout: reset the rate-limited timer and re-seed items down
     // the counter so the new run has immediate action, like a fresh boot.
@@ -348,6 +364,22 @@ export function createGame({ mount, onStateChange, onGameOver } = {}) {
     setState('playing');
     loop.resetTime(); // next frame reports dt 0 — no teleport on resume
     loop.start();     // no-op if the loop is somehow already running
+  }
+
+  // --- beginRun (game-improvements task 1.3) ---
+  // Dismiss the title screen, reveal the HUD, and start the run exactly as
+  // start() does. No-op once a run is under way, so Enter/Space spam on the
+  // title screen can't double-start.
+  function beginRun() {
+    if (state !== 'title') return;
+    const titleScreen = document.getElementById('title-screen');
+    if (titleScreen) titleScreen.classList.add('hidden');
+    const hudEl = document.getElementById('hud');
+    if (hudEl) hudEl.classList.remove('hidden');
+    cat.group.visible = true; // reveal the cat the attract mode was hiding
+    setState('playing');
+    loop.resetTime(); // first frame reports dt 0 — no teleport into the run
+    loop.start();
   }
 
   // --- Frame update (task 5.1) ---
@@ -367,7 +399,14 @@ export function createGame({ mount, onStateChange, onGameOver } = {}) {
     chargeIndicator.update(dt, cat.group.position, paw.charge, state === 'playing' && paw.charging);
     cat.update(dt, state === 'playing' ? lateralSpeed : 0); // lateralSpeed drives lean/sway in cat.js
     kitchen.update(dt);
-    spawner.update(dt, CONFIG.scroll.baseSpeed);
+    if (state === 'title') {
+      // Attract mode: seeded items scroll past the title screen as backdrop,
+      // but the spawner's timer is frozen (dt 0) so the counter can't fill up
+      // while the player lingers on the title.
+      spawner.update(0, CONFIG.scroll.baseSpeed);
+    } else {
+      spawner.update(dt, CONFIG.scroll.baseSpeed);
+    }
     // Hazard per-frame updates (task 4.1): Roomba patrol via the `update(dt)`
     // closure on Roomba records. No-op for other hazard types.
     updateHazards(items, dt);
@@ -404,6 +443,8 @@ export function createGame({ mount, onStateChange, onGameOver } = {}) {
     stop() {
       loop.stop();
     },
+    /** Dismiss the title screen and begin the run (game-improvements task 1.3). */
+    beginRun,
     /** Reset to a fresh run and resume play (task 5.2; button wiring: 6.2). */
     restart,
     getState() {

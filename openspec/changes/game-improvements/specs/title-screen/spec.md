@@ -33,6 +33,15 @@ bottles, Roombas), and a Start action.
   and hazards
 - **AND** the text remains readable against the screen background
 
+#### Scenario: Title screen stays usable on short viewports
+
+- **GIVEN** the browser window is too short to show the title screen at its
+  natural size
+- **WHEN** the title screen is showing
+- **THEN** the card compresses and/or the overlay scrolls
+- **AND** no part of the title, instructions, or Start action is clipped or
+  unreachable
+
 ### Requirement: Start action begins the run
 
 Activating the Start action on the title screen (clicking/tapping the Start

@@ -96,14 +96,18 @@ body {
   position: fixed;
   inset: 0;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  /* Scroll instead of clip on short viewports. The card centers itself with
+     `margin: auto` (see .report-card) — flex align-items:center would push
+     overflowing content off the top edge where it can't be reached. */
+  overflow-y: auto;
+  padding: 1.25rem;
   background: rgba(0, 0, 0, 0.65);
   z-index: 10;
 }
 
 .report-card {
   width: min(26rem, 90vw);
+  margin: auto; /* flex centering that survives overflow (see .modal) */
   padding: 2rem 2.25rem;
   border-radius: 0.75rem;
   background: #fff8ee;
@@ -169,4 +173,201 @@ body {
 #restart-btn:focus-visible {
   outline: 3px solid #ffd166;
   outline-offset: 2px;
+}
+
+/* --- Title screen — cute pastel takeover of the shared modal pattern --- */
+
+/* Soft peach → pink → sky gradient with warm corner glows, replacing the
+   game-over modal's flat black. The 0.95-alpha base lets the kitchen behind
+   shimmer through just faintly. */
+#title-screen.modal {
+  background:
+    radial-gradient(circle at 18% 22%, rgba(255, 209, 102, 0.5), transparent 42%),
+    radial-gradient(circle at 82% 26%, rgba(255, 179, 186, 0.5), transparent 46%),
+    radial-gradient(circle at 50% 96%, rgba(168, 217, 255, 0.45), transparent 55%),
+    linear-gradient(165deg, rgba(255, 236, 214, 0.95), rgba(255, 219, 228, 0.95) 52%, rgba(205, 231, 255, 0.95));
+}
+
+#title-screen .report-card {
+  width: min(30rem, 92vw);
+  border-radius: 1.5rem;
+  border: 4px solid #ffb3ba;
+  background: linear-gradient(180deg, #fffdf8, #fff1de);
+  box-shadow:
+    0 18px 50px rgba(217, 79, 30, 0.28),
+    0 4px 14px rgba(58, 42, 26, 0.18);
+}
+
+/* Cat mascot: gentle bob; the eyes blink on their own clock. */
+.cat-face {
+  display: block;
+  margin: 0 auto 0.4rem;
+  animation: cat-bob 3.2s ease-in-out infinite;
+}
+
+.cat-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cat-blink 4.2s ease-in-out infinite;
+}
+
+@keyframes cat-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(-6px) rotate(2deg);
+  }
+}
+
+@keyframes cat-blink {
+  0%,
+  90%,
+  100% {
+    transform: scaleY(1);
+  }
+  94% {
+    transform: scaleY(0.08);
+  }
+}
+
+#title-screen h1 {
+  margin: 0;
+  font-family: ui-rounded, 'Hiragino Maru Gothic ProN', 'Varela Round',
+    'Comfortaa', 'Trebuchet MS', 'Segoe UI', sans-serif;
+  font-size: 2.9rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  /* Warm sunset gradient clipped to the letterforms. */
+  background: linear-gradient(92deg, #ff7b54, #ff4f7b 55%, #a06bff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+#title-screen .report-subtitle {
+  color: #b08968;
+}
+
+.instructions {
+  margin: 0 0 1.5rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.9rem;
+  background: rgba(255, 255, 255, 0.65);
+  text-align: left;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+.instructions h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #b08968;
+  text-align: center;
+}
+
+.instructions p {
+  margin: 0.4rem 0;
+}
+
+.instructions kbd {
+  padding: 0.1rem 0.4rem;
+  border: 1px solid #e0cbb2;
+  border-bottom-width: 2px;
+  border-radius: 0.25rem;
+  background: #fff;
+  font-family: inherit;
+  font-size: 0.85em;
+  font-weight: 600;
+}
+
+#start-btn {
+  padding: 0.8rem 3rem;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #fff8ee;
+  background: linear-gradient(135deg, #ff9a62, #ff5470);
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(255, 84, 112, 0.4);
+  transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+}
+
+#start-btn:hover {
+  transform: translateY(-2px) scale(1.03);
+  filter: brightness(1.06);
+  box-shadow: 0 10px 22px rgba(255, 84, 112, 0.5);
+}
+
+#start-btn:active {
+  transform: translateY(0) scale(0.98);
+}
+
+#start-btn:focus-visible {
+  outline: 3px solid #ffd166;
+  outline-offset: 3px;
+}
+
+#title-screen .hint {
+  margin: 0.75rem 0 0;
+  font-size: 0.8rem;
+  color: #b08968;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cat-face,
+  .cat-eyes {
+    animation: none;
+  }
+}
+
+/* Short viewports: compress the title card so it fits without scrolling;
+   the modal itself scrolls if it still doesn't fit. */
+@media (max-height: 720px) {
+  #title-screen .report-card {
+    padding: 1.25rem 1.75rem;
+  }
+
+  .cat-face {
+    width: 84px;
+    height: 75px;
+    margin-bottom: 0.2rem;
+  }
+
+  #title-screen h1 {
+    font-size: 2.2rem;
+  }
+
+  #title-screen .report-subtitle {
+    margin-bottom: 1rem;
+  }
+
+  .instructions {
+    margin-bottom: 1rem;
+    padding: 0.5rem 0.85rem;
+    font-size: 0.85rem;
+    line-height: 1.35;
+  }
+
+  .instructions h2 {
+    margin-bottom: 0.3rem;
+    font-size: 0.9rem;
+  }
+
+  .instructions p {
+    margin: 0.3rem 0;
+  }
+
+  #start-btn {
+    padding: 0.6rem 2.25rem;
+    font-size: 1rem;
+  }
+
+  #title-screen .hint {
+    margin-top: 0.5rem;
+  }
 }

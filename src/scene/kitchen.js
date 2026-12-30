@@ -66,11 +66,12 @@ function createMarbleTexture() {
 /**
  * One counter segment: a marble slab whose top face sits exactly at y = 0
  * (the plane the cat stands on), a cabinet base underneath, and tiled
- * backsplashes flanking both sides. Spans CONFIG.scroll.segmentLength along
+ * backsplashes lining the side walls. Spans CONFIG.scroll.segmentLength along
  * z, centred on the origin, so clones tile seamlessly end to end.
  */
 function createCounter() {
   const { halfWidth } = CONFIG.counter;
+  const { wallGap } = CONFIG.kitchen;
   const length = CONFIG.scroll.segmentLength;
   const group = new THREE.Group();
   group.name = 'counter';
@@ -97,7 +98,10 @@ function createCounter() {
   cabinetBase.receiveShadow = true;
   group.add(cabinetBase);
 
-  // Backsplashes, one per side of the counter.
+  // Backsplash tiles lining the side walls' inner faces. The cat can only
+  // move along the counter and never enters the gap beside it, so tiles
+  // floating in that gap read as clutter; mounted on the wall they read as
+  // a tiled wainscot band.
   const tileGeometry = new THREE.BoxGeometry(0.94, 0.94, 0.08);
   const tileMaterial = new THREE.MeshStandardMaterial({
     color: 0xe8e2d6,
@@ -105,6 +109,7 @@ function createCounter() {
   });
   const columns = Math.ceil(length / 1.0);
   const rows = Math.ceil(2.0 / 1.0);
+  const wallFaceX = halfWidth + wallGap; // inner face of the side walls
 
   for (const side of [-1, 1]) {
     for (let col = 0; col < columns; col += 1) {
@@ -112,7 +117,7 @@ function createCounter() {
         const tile = new THREE.Mesh(tileGeometry, tileMaterial);
         tile.rotation.y = (side * Math.PI) / 2;
         tile.position.set(
-          side * (halfWidth + 0.35),
+          side * (wallFaceX - 0.04), // proud of the wall by half the tile depth
           0.5 + row * 1.0,
           -length / 2 + col * 1.0 + 0.5,
         );
@@ -126,13 +131,50 @@ function createCounter() {
 }
 
 /**
+ * Side walls (game-improvements task 2.2): one box per side spanning the full
+ * segment length, from below the counter base up to the ceiling. The inner
+ * face sits at ±(halfWidth + wallGap), leaving visible air between each wall
+ * and the counter edge; the gap also clears the overhead cabinets' outer face
+ * so nothing intersects.
+ */
+function createWalls() {
+  const { halfWidth } = CONFIG.counter;
+  const { ceilingHeight, wallGap, wallThickness } = CONFIG.kitchen;
+  const length = CONFIG.scroll.segmentLength;
+  const group = new THREE.Group();
+  group.name = 'walls';
+
+  // Span from y = -3 (below the cabinet base at -2.5) to the ceiling.
+  const wallHeight = ceilingHeight + 3;
+  const geometry = new THREE.BoxGeometry(wallThickness, wallHeight, length);
+  const material = new THREE.MeshStandardMaterial({
+    color: CONFIG.colors.kitchen.wall,
+    roughness: 0.9,
+  });
+
+  for (const side of [-1, 1]) {
+    const wall = new THREE.Mesh(geometry, material);
+    wall.position.set(
+      side * (halfWidth + wallGap + wallThickness / 2),
+      ceilingHeight - wallHeight / 2,
+      0,
+    );
+    wall.receiveShadow = true;
+    group.add(wall);
+  }
+
+  return group;
+}
+
+/**
  * Wall cabinets running along both sides of one segment, hung near the
- * ceiling. They frame the play space and give the directional light something
- * to cast onto.
+ * ceiling, with recessed door panels and brass pull handles (game-improvements
+ * task 2.3). The body stays exactly `segmentLength` long and origin-centred so
+ * clones tile seamlessly; doors are distributed evenly within that span.
  */
 function createCabinets() {
   const { halfWidth } = CONFIG.counter;
-  const { ceilingHeight } = CONFIG.kitchen;
+  const { ceilingHeight, wallGap } = CONFIG.kitchen;
   const length = CONFIG.scroll.segmentLength;
   const group = new THREE.Group();
   group.name = 'cabinets';
@@ -143,17 +185,98 @@ function createCabinets() {
   });
   const geometry = new THREE.BoxGeometry(0.8, 1.4, length);
 
+  // Door detail (task 2.3). The darker panels sit proud of the cabinet face
+  // with gaps between them, reading as framed doors; handles are small brass
+  // bars near each door's inner edge. All geometry is shared across doors and
+  // across clones (Object3D.clone reuses geometry/material).
+  const doorMaterial = new THREE.MeshStandardMaterial({
+    color: CONFIG.colors.kitchen.cabinetDoor,
+    roughness: 0.6,
+  });
+  const handleMaterial = new THREE.MeshStandardMaterial({
+    color: CONFIG.colors.kitchen.cabinetHandle,
+    roughness: 0.35,
+    metalness: 0.6,
+  });
+  const doorSpacing = 2.0;
+  const doorCount = Math.round(length / doorSpacing);
+  const doorGeometry = new THREE.BoxGeometry(0.04, 1.1, doorSpacing - 0.3);
+  const handleGeometry = new THREE.BoxGeometry(0.05, 0.28, 0.05);
+
   for (const side of [-1, 1]) {
     const cabinet = new THREE.Mesh(geometry, material);
     cabinet.position.set(
-      side * (halfWidth + 1.2),
+      side * (halfWidth + wallGap - 0.4), // outer face flush with the wall
       ceilingHeight - 1.4 - 0.6,
       0,
     );
     cabinet.castShadow = true;
     cabinet.receiveShadow = true;
     group.add(cabinet);
+
+    // Inner face of the cabinet (the side facing the counter).
+    const faceX = side * (halfWidth + wallGap - 0.8);
+    for (let i = 0; i < doorCount; i += 1) {
+      // Evenly spaced along z, centred on the origin like the body.
+      const doorZ = -length / 2 + doorSpacing * (i + 0.5);
+
+      const door = new THREE.Mesh(doorGeometry, doorMaterial);
+      door.position.set(faceX + side * 0.02, cabinet.position.y, doorZ);
+      door.castShadow = true;
+      group.add(door);
+
+      const handle = new THREE.Mesh(handleGeometry, handleMaterial);
+      handle.position.set(
+        faceX + side * 0.06,
+        cabinet.position.y,
+        doorZ + (doorSpacing - 0.3) / 2 - 0.18,
+      );
+      handle.castShadow = true;
+      group.add(handle);
+    }
   }
+
+  return group;
+}
+
+/**
+ * End-cap wall (seam cover for the recycled walls/cabinets).
+ *
+ * The wall and cabinet segments recycle when they pass the camera, so for a
+ * end of the track is an open cut edge. This static slab closes off the
+ * corridor just behind the track's farthest reach, so the track always
+ * ends against a finished wall instead of an open edge. It spans the full
+ * corridor width (the side walls' outer faces) and the full wall height,
+ */
+function createEndWall() {
+  const { halfWidth } = CONFIG.counter;
+  const { ceilingHeight, wallGap, wallThickness } = CONFIG.kitchen;
+  const { segmentLength, segmentCount, recycleMargin } = CONFIG.scroll;
+  const group = new THREE.Group();
+  group.name = 'endWall';
+
+  // Centre of the slab: just behind the track's farthest reach. A wrapped
+  // segment lands at recycleMargin - trackLength and extends half a segment
+  // beyond that, so the track's far end never gets past
+  // recycleMargin - trackLength - segmentLength / 2.
+  const trackLength = segmentLength * segmentCount;
+  const z = recycleMargin - trackLength - segmentLength / 2 - 1;
+
+  const wallHeight = ceilingHeight + 3; // matches createWalls' span
+  const wall = new THREE.Mesh(
+    new THREE.BoxGeometry(
+      (halfWidth + wallGap + wallThickness) * 2, // full corridor width, outer wall faces
+      wallHeight,
+      wallThickness,
+    ),
+    new THREE.MeshStandardMaterial({
+      color: CONFIG.colors.kitchen.wall,
+      roughness: 0.9,
+    }),
+  );
+  wall.position.set(0, ceilingHeight - wallHeight / 2, z);
+  wall.receiveShadow = true;
+  group.add(wall);
 
   return group;
 }
@@ -237,6 +360,7 @@ export function createKitchen(scene) {
   const template = new THREE.Group();
   template.name = 'segmentTemplate';
   template.add(createCounter());
+  template.add(createWalls());
   template.add(createCabinets());
 
   const fan = createCeilingFan();
@@ -270,6 +394,9 @@ export function createKitchen(scene) {
 
   scene.add(group);
 
+  // Static end-cap covering the walls/cabinets recycle seam (see createEndWall).
+  scene.add(createEndWall());
+
   // Warm ambient fill so nothing goes fully black under the counters.
   const ambient = new THREE.AmbientLight(
     CONFIG.colors.ambientLight,
@@ -299,9 +426,9 @@ export function createKitchen(scene) {
       for (const segment of segments) {
         segment.position.z += step;
 
-        // Recycle: once a segment is fully behind the camera, wrap it to the
-        // far end of the track. The margin is large enough that the wrap
-        // happens off-screen, so nothing pops.
+        // Recycle: once a segment's centre passes recycleMargin — far enough
+        // behind the camera that the whole segment is off-screen (see the
+        // formula in config.js) — wrap it to the far end of the track.
         if (segment.position.z > CONFIG.scroll.recycleMargin) {
           segment.position.z -= trackLength;
         }
