@@ -9,24 +9,16 @@
 // scoring (task 3.4) in game/ScoreSystem.js, both wired from main.js; struck
 // items tumble with gravity instead of scrolling off.
 //
-// "Alternating with hazards (see 4)": hazard builders arrive in task 4.x, so
-// the alternation is a documented hook — pass `spawnHazard` now and it will be
-// called alongside every item spawn; with no hook (current state) only items
-// spawn.
+// "Alternating with hazards (see 4)": hazards now exist (task 4.x), so main.js
+// passes the `spawnHazard` hook and hazards spawn alongside items; the hook is
+// still optional — with none supplied, only items spawn.
 
 import { CONFIG } from '../config.js';
 import { createItem } from '../entities/items.js';
+// Shared lane maths — hazards.js owns the single definition (task 4.5 dedupe)
+import { randomLaneX } from '../entities/hazards.js';
 
 const ITEM_TYPES = ['mug', 'wineGlass', 'plate'];
-
-/** X position of a random lane, centred within the counter. */
-function randomLaneX() {
-  const { count } = CONFIG.lanes;
-  const { halfWidth } = CONFIG.counter;
-  const laneWidth = (halfWidth * 2) / count;
-  const lane = Math.floor(Math.random() * count);
-  return -halfWidth + laneWidth * (lane + 0.5);
-}
 
 /** A fresh random spawn interval (rate limiting between spawns). */
 function randomInterval() {
@@ -36,9 +28,11 @@ function randomInterval() {
 
 /**
  * @param {THREE.Scene} scene scene to add spawned item groups to
- * @param {Array} items shared item array (same one hitTest consumes)
+ * @param {Array} items shared item array (same one hitTest, updateHazards, and
+ *   the hazard collision pass in main.js consume)
  * @param {{ spawnHazard?: (items: Array, scene: THREE.Scene) => void }} [options]
- *   hazard spawner hook, wired by task 4.x
+ *   hazard spawner hook: called alongside every item spawn. Spawned hazards
+ *   scroll with the counter and cull through this same update loop.
  */
 export function createSpawner(scene, items, options = {}) {
   const { spawnHazard = null } = options;

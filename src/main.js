@@ -11,6 +11,7 @@ import { createChargeIndicator } from './scene/chargeIndicator.js';
 import { createCat } from './entities/cat.js';
 import { createSpawner } from './game/spawner.js';
 import { createScoreSystem } from './game/ScoreSystem.js';
+import { createHazard, updateHazards, randomLaneX } from './entities/hazards.js';
 import { updateItemPhysics, disposeItem } from './entities/items.js';
 import { createInput } from './input.js';
 import { CONFIG } from './config.js';
@@ -171,7 +172,30 @@ function hitTest(items) {
 }
 
 // --- Spawn director (task 3.2): rate-limited item spawning, scroll, culling ---
-const spawner = createSpawner(scene, items);
+/**
+ * Hazard spawner hook (task 4.1). The spawner calls this alongside every item
+ * spawn; hazards appear only probabilistically, so most spawns stay scoring
+ * items. Like normal items the hazard scrolls with the counter via the
+ * spawner's per-item update; its own behaviour (the Roomba's patrol) is
+ * stepped by `updateHazards` in the animation loop. Hit testing already
+ * ignores hazards (`item.hazard`), so they can't be swatted.
+ */
+function spawnHazard(items, scene) {
+  const { types, spawnChance } = CONFIG.hazards;
+  if (Math.random() >= spawnChance) return;
+  const type = types[Math.floor(Math.random() * types.length)];
+  const item = createHazard(type);
+  item.group.position.set(randomLaneX(), 0, CONFIG.spawner.spawnZ);
+  scene.add(item.group);
+  items.push(item);
+}
+
+const spawner = createSpawner(scene, items, { spawnHazard });
+
+// --- Run state (task 4.3): lives, post-hit invulnerability window, game-over flag ---
+let lives = CONFIG.hazards.lives;
+let hitInvulnT = 0;   // seconds of invulnerability left after a hazard hit (blocks re-hits)
+let gameOver = false; // stops spawning; the game-over screen itself arrives with task 5.1
 
 // --- Render loop (temporary; replaced by GameLoop in task 5.1) ---
 let previousTime = 0;
@@ -185,7 +209,42 @@ renderer.setAnimationLoop((time) => {
   chargeIndicator.update(dt, cat.group.position, paw.charge, paw.charging);
   cat.update(dt, lateralSpeed); // lateralSpeed drives the lean/head-sway in cat.js
   kitchen.update(dt);
-  spawner.update(dt, CONFIG.scroll.baseSpeed); // items approach at the scroll speed
+  if (!gameOver) spawner.update(dt, CONFIG.scroll.baseSpeed); // no new spawns after the run ends
+  // Hazard per-frame updates (task 4.1): drives Roomba patrol motion via the
+  // `update(dt)` closure on Roomba records. No-op for other hazard types.
+  updateHazards(items, dt);
+
+  // --- Hazard ↔ cat collision (task 4.3) ---
+  if (hitInvulnT > 0) hitInvulnT -= dt;
+
+  if (!gameOver && hitInvulnT <= 0) {
+    for (let i = items.length - 1; i >= 0; i--) {
+      const item = items[i];
+      if (!item.hazard || item.hit) continue; // only live hazards can hit; struck ones fly away
+
+      const half = CONFIG.hazards.extents[item.type]; // per-type half-extents (design.md §4.3)
+      const dx = Math.abs(item.group.position.x - cat.group.position.x);
+      const dz = Math.abs(item.group.position.z - cat.group.position.z);
+      if (dx > 0.4 + half || dz > 0.75 + half) continue; // AABB miss
+
+      // Contact: the hazard launches up in a spin, the cat loses a life.
+      item.update = null; // stop the Roomba's patrol loop before handing it to physics
+      item.hit = true;    // whack physics takes over: arcs, spins, despawns below the floor
+      item.vy = CONFIG.hazards.launchHeight;
+      item.spin = CONFIG.hazards.launchSpin;
+
+      lives -= 1;
+      scoreSystem.resetCombo();
+      hitInvulnT = CONFIG.hazards.invulnTime;   // invulnerability window: no re-hits
+      cat.hitFlash(CONFIG.hazards.invulnTime);  // white blink for the same window (task 4.4)
+
+      if (lives <= 0) {
+        gameOver = true;
+        scoreSystem.endRun(); // freezes the displayed score; game-over screen is task 5.1
+      }
+      break; // one hit per invulnerability window
+    }
+  }
   // Whacked-item physics (task 3.3): integrate struck items, despawn below the
   // floor (group origin sits on the counter at y = 0, so "off the edge" is -y).
   // Iterate backwards so splices don't skip items.

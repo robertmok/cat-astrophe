@@ -63,6 +63,28 @@ export const CONFIG = {
     fanSpeed: 4.0, // radians per second
   },
 
+  // --- Hazard spawning (task 4.1) ---
+  hazards: {
+    types: ['cucumber', 'sprayBottle', 'roomba'],
+    spawnChance: 0.35, // chance a spawn tick also releases a hazard
+    roomba: {
+      patrolSpeed: 1.4, // lateral speed in world units per second
+      patrolRange: 0.9, // half-width of the side-to-side patrol; the centre is shifted inward at spawn so the window stays inside the counter
+    },
+    // --- Hazard collision (tasks 4.3–4.4) ---
+    lives: 3, // hits the player can take before the run ends
+    invulnTime: 1.5, // seconds of post-hit invulnerability
+    blinkInterval: 0.1, // seconds between invulnerability blink toggles
+    launchHeight: 5.2, // hazard knock-away apex; matches kitchen.fanHeight
+    launchSpin: 12, // radians per second imparted to a struck hazard
+    // Half-extents used for the hazard-vs-cat AABB test (x/z are symmetric).
+    extents: {
+      cucumber: 0.25,
+      sprayBottle: 0.25,
+      roomba: 0.4,
+    },
+  },
+
   // --- Palette ---
   colors: {
     background: 0x2b2119,
@@ -76,6 +98,11 @@ export const CONFIG = {
       mug: 0xcf4a4a, // warm red ceramic
       wineGlass: 0x8f5bbd, // purple glass
       plate: 0x6fa8dc, // soft blue
+    },
+    hazards: {
+      cucumber: 0x7cb342, // garden green
+      sprayBottle: 0x26a69a, // teal plastic body
+      roomba: 0x4a4a4a, // charcoal disc
     },
     ambientLight: 0xfff2e0,
     sunLight: 0xfff0dd,

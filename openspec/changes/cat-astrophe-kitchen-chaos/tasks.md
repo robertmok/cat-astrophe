@@ -25,11 +25,11 @@
 
 ## 4. Hazards and lives (game-core: Hazards and lives)
 
-- [ ] 4.1 Build hazard builders (`src/entities/hazards.js`): green cucumber (cylinder + rounded ends), spray bottle (cylinder + nozzle cone), Roomba (low cylinder + dome + wheel details)
-- [ ] 4.2 Roomba side-to-side patrol within counter bounds while scrolling toward the player; hazards ignore paw swipes
-- [ ] 4.3 Hazard collision with cat (not while invulnerable): deduct 1 of 3 lives, reset active combo, trigger cat spiral-launch animation arcing up toward the ceiling fan, brief spin, then land and resume
-- [ ] 4.4 Invulnerability window after landing: timer + visual blink, hazard pass-through during window
-- [ ] 4.5 Balanced spawn mixing: hazards and items interleaved so runs are fair at start speed
+- [x] 4.1 Build hazard builders (`src/entities/hazards.js`): green cucumber (cylinder + rounded ends), spray bottle (cylinder + nozzle cone), Roomba (low cylinder + dome + wheel details)
+- [x] 4.2 Roomba side-to-side patrol within counter bounds while scrolling toward the player; hazards ignore paw swipes
+- [x] 4.3 Hazard collision with cat (not while invulnerable): deduct 1 of 3 lives, reset active combo, trigger cat spiral-launch animation arcing up toward the ceiling fan, brief spin, then land and resume
+- [x] 4.4 Invulnerability window after landing: timer + visual blink, hazard pass-through during window
+- [x] 4.5 Balanced spawn mixing: hazards and items interleaved so runs are fair at start speed
 
 ## 5. Core loop and game-over flow (game-core: Game over and restart)
 

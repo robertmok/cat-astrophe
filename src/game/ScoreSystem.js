@@ -3,8 +3,8 @@
 // consecutive-whack combo multiplier, the best combo reached this run, and a
 // guarded localStorage high score. Missed items that scroll past the cat are
 // despawned silently by the spawner — no penalty, no combo reset.
-// Deferred: HUD binding (task 6.1), lives / hazard hits (task 4.x), and the
-// game-over coordinator that calls endRun() (task 5.1).
+// Deferred: HUD binding (task 6.1) and the game-over coordinator that calls
+// endRun() (task 5.1).
 
 import { CONFIG } from '../config.js';
 

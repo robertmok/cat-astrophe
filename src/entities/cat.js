@@ -18,6 +18,9 @@ export function createCat() {
   const fur = new THREE.MeshStandardMaterial({ color: CONFIG.colors.cat.fur });
   const darkFur = new THREE.MeshStandardMaterial({ color: CONFIG.colors.cat.darkFur });
   const eyeMat = new THREE.MeshStandardMaterial({ color: CONFIG.colors.cat.eye });
+  // Original fur colours, cached so the hit-flash blink (task 4.4) can restore them
+  const furColor = fur.color.getHex();
+  const darkFurColor = darkFur.color.getHex();
 
   // --- Body: low, elongated, belly on the counter ---
   const body = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.6, 1.5), fur);
@@ -83,6 +86,10 @@ export function createCat() {
   // --- Animation state ---
   let elapsed = 0;
   let lean = 0;
+  // Post-hit invulnerability window (task 4.4): while invulnT > 0 the cat
+  // blinks white and hazards cannot cost another life.
+  let invulnT = 0;
+  let blinkT = 0;
 
   function update(dt, lateralSpeed = 0) {
     elapsed += dt;
@@ -101,7 +108,28 @@ export function createCat() {
     ) * maxLean;
     lean = THREE.MathUtils.damp(lean, targetLean, 10, dt);
     group.rotation.z = lean;
+
+    // --- Hit-flash blink (task 4.4) ---
+    if (invulnT > 0) {
+      invulnT = Math.max(0, invulnT - dt);
+      blinkT += dt;
+      const flashOn = Math.floor(blinkT / CONFIG.hazards.blinkInterval) % 2 === 0;
+      fur.color.setHex(flashOn ? 0xffffff : furColor);
+      darkFur.color.setHex(flashOn ? 0xffffff : darkFurColor);
+      if (invulnT === 0) {
+        // Guarantee the original colours come back even if the window just expired
+        fur.color.setHex(furColor);
+        darkFur.color.setHex(darkFurColor);
+      }
+    }
   }
 
-  return { group, body, head, tailPivot, pawPivot, update };
+  // Start a post-hit invulnerability window: the cat blinks white for
+  // `duration` seconds (task 4.4); main.js skips hazard collisions meanwhile.
+  function hitFlash(duration) {
+    invulnT = duration;
+    blinkT = 0;
+  }
+
+  return { group, body, head, tailPivot, pawPivot, update, hitFlash };
 }
