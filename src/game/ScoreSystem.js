@@ -2,9 +2,9 @@
 // Standalone scoring state: multiplied points per whacked item, the
 // consecutive-whack combo multiplier, the best combo reached this run, and a
 // guarded localStorage high score. Missed items that scroll past the cat are
-// despawned silently by the spawner — no penalty, no combo reset.
-// Deferred: HUD binding (task 6.1) and the game-over coordinator that calls
-// endRun() (task 5.1).
+// despawned silently by the spawner — no penalty, no combo reset. The HUD
+// (src/ui.js, task 6.1) reads snapshot(), and the game-over flow (task 5.1)
+// commits the run via endRun() and hands its report to the report card (6.2).
 
 import { CONFIG } from '../config.js';
 

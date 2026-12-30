@@ -38,12 +38,12 @@
 
 ## 6. HUD and persistence (hud-and-persistence)
 
-- [ ] 6.1 HUD DOM + CSS (`src/ui.js`, `styles/hud.css`): score display, active combo indicator, and 3 yarn-ball life icons (SVG/CSS), non-occluding, readable over the 3D scene; updates live on whack, combo reset, and hit
-- [ ] 6.2 "Bad Kitty" report-card modal: hidden during play, shows final score + best combo + high score, restart button wired to 5.2
-- [ ] 6.3 High score in `localStorage` (guarded for privacy modes): load on boot, save when final score exceeds stored value, display in modal
+- [x] 6.1 HUD DOM + CSS (`src/ui.js`, `styles/hud.css`): score display, active combo indicator, and 3 yarn-ball life icons (SVG/CSS), non-occluding, readable over the 3D scene; updates live on whack, combo reset, and hit
+- [x] 6.2 "Bad Kitty" report-card modal: hidden during play, shows final score + best combo + high score, restart button wired to 5.2
+- [x] 6.3 High score in `localStorage` (guarded for privacy modes): load on boot, save when final score exceeds stored value, display in modal
 
 ## 7. Polish and verification
 
 - [ ] 7.1 `npm run dev` smoke test: boot scene, slide, charge/swing, whack items & build combos, take a hit, spiral to fan, game-over modal, restart — all per spec scenarios
 - [ ] 7.2 Perf pass: shadow map size, object pooling where cheap, verify smooth 60fps on a mid-range laptop
-- [ ] 7.3 README: how to run, controls, scoring/combos, and the spec/openspec links
+- [x] 7.3 README: how to run, controls, scoring/combos, and the spec/openspec links

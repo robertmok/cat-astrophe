@@ -11,8 +11,8 @@
 //              lives left — to `game-over`.
 //   game-over — the simulation halts: the loop is stopped (rendering freezes
 //               on the last frame) and the report-card numbers come from
-//               ScoreSystem.endRun(). The modal itself arrives with task 6.2
-//               and consumes the onGameOver callback.
+//               ScoreSystem.endRun(). The modal (src/ui.js, task 6.2)
+//               consumes the onGameOver callback.
 //
 // The only clock is GameLoop (core/GameLoop.js); this module never touches
 // requestAnimationFrame or renderer.setAnimationLoop directly.
