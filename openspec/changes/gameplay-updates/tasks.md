@@ -139,6 +139,24 @@
   item enters the band and clears when it is struck, leaves, or despawns —
   runtime check folds into 7.1
 
+## 13. Charge indicator hold threshold (capability: game-core)
+
+- [x] 13.1 Gate the charge ring's visibility on a hold threshold so a quick
+  tap-swipe never flashes it: add `CONFIG.paw.indicatorDelay` (~0.12 s) in
+  `src/config.js`, track hold time since the swipe press in `src/core/Game.js`
+  (reset on `beginCharge`, accumulated in `updatePaw`), and pass
+  `charging && held-long-enough` into `chargeIndicator.update` so the ring only
+  shows once the threshold is crossed; the tap still charges and swipes exactly
+  as before (TAP_PULLBACK_MIN unchanged), and the max-charge zone and cooldown
+  displays are untouched; verify a quick tap shows no ring while a deliberate
+  hold shows it within ~120 ms — runtime check folds into 7.1
+- [x] 13.2 Speed up the charge: drop `CONFIG.paw.chargeTime` from 1.0 → 0.6 s
+  in `src/config.js` so a full hold (and therefore a max-charge sweep) takes
+  ~0.6 s; the max-charge zone, cooldown lengths, and `chargeLockCap` are
+  untouched, and the 13.1 indicator delay (~0.12 s) stays well below the new
+  charge time; verify a deliberate hold maxes in ~0.6 s and taps still read as
+  taps — runtime check folds into 7.1
+
 ## Workflow follow-up
 
 - Run `openspec validate gameplay-updates --strict` and resolve any warnings before implementation begins.
@@ -209,6 +227,17 @@ and src/scene/inRangeIndicator.js; `npm run build` passes. Its play-feel
 checks — the glow appearing exactly when a swipe would land, the backward band
 catching a just-missed item at base speed and at the speed cap, and the
 combo/whiff semantics staying untouched — ride along with the 7.1 play-through.
+
+Section 13 (charge indicator hold threshold) is implemented:
+`CONFIG.paw.indicatorDelay` (0.12 s), the `paw.holdT` accumulator (reset in
+`beginCharge`, grown in `updatePaw`'s charging branch), and the gated
+`chargeShown` flag passed to `chargeIndicator.update` in src/core/Game.js;
+`CONFIG.paw.chargeTime` is 0.6 s and `npm run build` passes (22 modules). The
+cooldown pips are untouched — they read `maxCooldown` independently of the
+`charging` flag, and the max-charge zone can't appear inside the 0.12 s window
+anyway (it needs `charge >= 1.0`). Its play-feel checks — a quick tap shows no
+ring but still swipes, a deliberate hold shows the ring within ~120 ms and
+maxes in ~0.6 s — ride along with the 7.1 play-through.
 
 ### Post-review refinements (applied after the first pass)
 

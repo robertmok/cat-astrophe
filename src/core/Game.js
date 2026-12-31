@@ -149,6 +149,7 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
   // --- Paw-swing controller (task 2.3): hold Space to charge (0 -> 1), release to swing ---
   const {
     chargeTime,
+    indicatorDelay,
     cooldown: pawCooldown,
     reach: pawReach,
     reachAngle,
@@ -193,6 +194,7 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
 
   const paw = {
     charging: false,
+    holdT: 0,        // seconds the current hold has lasted; gates the charge ring's appearance (gameplay-updates task 13.1)
     charge: 0,      // 0..1, fills while Space is held
     swinging: false,
     swingT: 0,
@@ -215,6 +217,7 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
     // charge can climb (see updatePaw), so the release cannot qualify as maxed.
     paw.charging = true;
     paw.charge = 0;
+    paw.holdT = 0; // fresh hold: the ring waits out indicatorDelay before showing (task 13.1)
   }
 
   function releaseSwing() {
@@ -298,6 +301,10 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
     }
 
     if (paw.charging) {
+      // Hold duration for the indicator delay (task 13.1). Only the ring's
+      // appearance reads this — the charge itself climbs from the press, so
+      // a quick tap still swipes.
+      paw.holdT += dt;
       // While the max-charge cooldown is live the bar climbs but stops short of
       // the maxed threshold, so the ring never reaches its hot pulse and the
       // release stays an ordinary single-target swipe. The ceiling lifts the
@@ -728,8 +735,12 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
 
     // The indicator reads the paw's max-charge state directly so the highlight
     // zone and the cooldown refill stay in lockstep with the real gating
-    // (gameplay-updates tasks 4.3 / 4.5).
-    chargeIndicator.update(dt, cat.group.position, paw.charge, state === 'playing' && paw.charging, {
+    // (gameplay-updates tasks 4.3 / 4.5). The charge flag additionally waits
+    // out `indicatorDelay` (task 13.1) so a quick tap-swipe never flashes the
+    // ring; charging is untouched by the wait, so the tap still swipes.
+    const chargeShown =
+      state === 'playing' && paw.charging && paw.holdT >= indicatorDelay;
+    chargeIndicator.update(dt, cat.group.position, paw.charge, chargeShown, {
       maxed: paw.charge >= maxCharge,
       maxSweep: paw.maxSweep,
       maxChargeCooldown,

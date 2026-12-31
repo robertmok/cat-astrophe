@@ -77,7 +77,12 @@ export const CONFIG = {
 
   // --- Chargeable paw swipe (task 2.x) ---
   paw: {
-    chargeTime: 1.0, // seconds of holding Space for a full charge
+    chargeTime: 0.6, // seconds of holding Space for a full charge (gameplay-updates task 13.2: 1.0 → 0.6, a maxed sweep is a snappier hold)
+    // indicatorDelay: seconds the swipe input must be held before the charge
+    // ring appears (gameplay-updates task 13.1). Display-only: charging starts
+    // on the press, so a quick tap still swipes — it just never flashes the
+    // indicator. Kept well below chargeTime so deliberate holds are unaffected.
+    indicatorDelay: 0.12,
     // Dead time between the strike animation ending and the paw being
     // chargeable again. Deliberately short: a longer gap makes quick tapping
     // feel like the game is eating presses, because `beginCharge` refuses a
@@ -103,7 +108,7 @@ export const CONFIG = {
     hitboxScale: 1.75,
     // maxCharge: normalized charge value (0..1, see updatePaw) at which a
     // swipe counts as maxed. Releasing at or above it performs the multi-hit
-    // sweep instead of the single-target cone swipe. With chargeTime 1.0 a
+    // sweep instead of the single-target cone swipe. With chargeTime 0.6 a
     // maxed swipe means a full-length hold.
     maxCharge: 1.0,
     // zoneLanes: width in lanes of the max-charge sweep's highlight zone,

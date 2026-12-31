@@ -28,7 +28,9 @@ continuously (endless runner) while the world scrolls toward the player.
 ### Requirement: Chargeable paw swipe
 
 Holding Spacebar or the on-screen swipe button SHALL charge the paw swipe,
-visualized by a glowing charge ring around the cat. Releasing SHALL trigger a
+visualized by a glowing charge ring around the cat. The charge ring SHALL
+appear only after the swipe input has been held beyond a brief threshold, so
+a quick tap-swipe never flashes the indicator. Releasing SHALL trigger a
 paw swing that strikes scoring items within the paw's reach, and the reach SHALL
 stay live briefly after the strike animation ends. The hitbox SHALL be enlarged:
 items within reach and lateral tolerance are struck even outside the visual cone.
@@ -75,6 +77,7 @@ precede re-charging.
 - **THEN** the paw winds back by a fixed minimum and swings, rather than barely
   moving
 - **AND** the tap is a single-target swipe, not a max-charge sweep
+- **AND** the charge indicator does not appear at any point during the tap
 
 #### Scenario: Grace band catches a just-missed item
 
