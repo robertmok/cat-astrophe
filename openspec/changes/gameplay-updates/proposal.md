@@ -33,6 +33,12 @@ juicier run.
   standard cooldown only.
 - **Changed** item presentation: scoring items and hazards render visually
   larger (a global visual scale bump) so they read better at spawn distance.
+- **Changed** the cat's look and idle behavior: the cat is rebuilt as a
+  rounded, well-formed quadruped (capsule body, sphere skull, full face,
+  cream socks) that reads cleanly from the trailing chase camera, and when
+  idle it performs a slow, two-sided head glance toward the camera.
+  Screenshot feedback drove three follow-up fixes: haunch spheres over the
+  hip joints, flattened eye domes, and a re-seated tail.
 
 ## Capabilities
 
@@ -51,6 +57,9 @@ juicier run.
     detection; charge/release/cooldown behavior unchanged.
   - *Scoring items and combos*: spawn events place 1–3-item lane patterns
     that honor non-overlapping placement, and items render larger.
+  - *Cat appearance and idle glance*: the cat renders as a rounded, seam-free
+    quadruped with a full face; idle, it glances toward the camera in both
+    directions.
 - `title-screen`:
   - *Title screen on boot*: the instructions block documents the touch
     controls alongside the keyboard scheme.
@@ -93,3 +102,6 @@ juicier run.
 - `src/config.js`: new tunables (`spawner.pattern`, `paw.hitboxScale`,
   `paw.maxCharge`, `paw.zoneLanes`, `paw.maxChargeCooldown`, item/hazard
   visual scale).
+- `src/entities/cat.js`: model rebuilt (capsule body, sphere skull, face
+  details, cream socks); idle glance animation; haunch spheres, eye domes,
+  and tail re-seating.

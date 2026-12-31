@@ -30,6 +30,11 @@ export const CONFIG = {
     intervalMin: 0.8, // min seconds between spawns (rate limiting)
     intervalMax: 1.6, // max seconds between spawns
     seedSpacing: 15, // z-gap between items pre-placed at boot
+    // --- Multi-lane spawn patterns (gameplay-updates task 3.2) ---
+    // One spawn tick places a pattern of 1–3 items into distinct lanes.
+    // maxItems must stay <= lanes.count, otherwise the pattern would need to
+    // double up on a lane (spawner clamps the pick regardless).
+    pattern: { minItems: 1, maxItems: 3 },
     // --- Non-overlapping spawn placement (game-improvements task 3.x) ---
     // Minimum center-to-center separation for a new spawn: exceeds the largest
     // item/hazard extents (roomba 0.4 half + plate/mug radius + margin) so two
@@ -55,6 +60,28 @@ export const CONFIG = {
     impulse: 6.0, // lateral velocity imparted to a struck item (task 2.5)
     pop: 4.0, // upward velocity imparted to a struck item (task 2.5)
     spin: 12.0, // angular velocity imparted to a struck item, rad/s (task 2.5)
+    // --- Enlarged hitbox + max-charge sweep (gameplay-updates task 4.x) ---
+    // hitboxScale multiplies the reach cone's lateral tolerance so near-miss
+    // items sitting at the visual cone edge are still struck by every swipe.
+    hitboxScale: 1.4,
+    // maxCharge: normalized charge value (0..1, see updatePaw) at which a
+    // swipe counts as maxed. Releasing at or above it performs the multi-hit
+    // sweep instead of the single-target cone swipe. With chargeTime 1.0 a
+    // maxed swipe means a full-length hold.
+    maxCharge: 1.0,
+    // zoneLanes: width in lanes of the max-charge sweep's highlight zone,
+    // centred on the cat (clamped to the counter).
+    zoneLanes: 2,
+    // maxChargeCooldown: the longer, dedicated cooldown a maxed sweep triggers
+    // in place of `cooldown`. It deliberately does NOT block charging — a tap
+    // or a short swipe still works while it runs (see `chargeLockCap`).
+    maxChargeCooldown: 1.6,
+    // chargeLockCap: the ceiling the charge bar climbs to while
+    // maxChargeCooldown is running. Held below `maxCharge` so a hold cannot
+    // reach the maxed threshold and hand out a free sweep; releasing from the
+    // ceiling is an ordinary single-target swipe. The ceiling lifts the moment
+    // the cooldown expires, so a hold spanning the expiry still tops out.
+    chargeLockCap: 0.8,
   },
 
   // --- Camera (task 1.2) ---
@@ -95,9 +122,11 @@ export const CONFIG = {
     launchHeight: 5.2, // hazard knock-away apex; matches kitchen.fanHeight
     launchSpin: 12, // radians per second imparted to a struck hazard
     // Half-extents used for the hazard-vs-cat AABB test (x/z are symmetric).
+    // Kept in step with each hazard's visual scale (CONFIG.visuals), so a
+    // bigger silhouette never means a hitbox that stops matching it.
     extents: {
-      cucumber: 0.25,
-      sprayBottle: 0.25,
+      cucumber: 0.42,
+      sprayBottle: 0.4,
       roomba: 0.4,
     },
     // --- Cat spiral launch (tasks 4.3 / 5.1) ---
@@ -125,6 +154,13 @@ export const CONFIG = {
       fur: 0xf59e42,
       darkFur: 0xc97a2b,
       eye: 0x2b2119,
+      // Face + "socks" detail. Kept out of the hit-flash swap in cat.js: the
+      // blink only whitens fur/darkFur, so the cream muzzle and pink nose stay
+      // put while the coat flashes — the cat reads as blinking, not melting.
+      muzzle: 0xfff3e2,   // cream snout, paw tips, tail tip
+      nose: 0xe5738a,     // pink nose + blush
+      innerEar: 0xf2a6b5, // soft pink ear insides
+      whisker: 0xffffff,  // pops against the dark background
     },
     items: {
       mug: 0xcf4a4a, // warm red ceramic
@@ -157,6 +193,24 @@ export const CONFIG = {
   scoring: {
     basePoints: { mug: 100, wineGlass: 150, plate: 75 },
     comboMax: 10, // combo multiplier cap
+  },
+
+  // --- Visual scale (gameplay-updates task 5.1) ---
+  // Applied to the pooled Groups in entities/items.js and entities/hazards.js
+  // so scoring items and hazards read clearly from the spawn depth. Geometry
+  // and materials stay shared; hit testing is lane-based, not mesh-based.
+  visuals: {
+    itemScale: 1.35,
+    hazardScale: 1.15,
+    // Per-type overrides. The cucumber and spray bottle are slim props that
+    // read as specks at the spawn depth, so they get a bigger bump than the
+    // chunky two-lane roomba, which is already the widest hazard on the
+    // counter. Types missing here fall back to `hazardScale`.
+    hazardScaleByType: {
+      cucumber: 1.9,
+      sprayBottle: 1.8,
+      roomba: 1.15,
+    },
   },
 
   // --- Persistence ---

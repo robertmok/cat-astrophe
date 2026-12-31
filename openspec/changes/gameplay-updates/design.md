@@ -151,6 +151,32 @@ standard swipe cooldown):
 indicator plus gating keeps the control discoverable and avoids syncing HUD
 visibility with gameplay timers.
 
+### 7. Cat model rebuild and idle glance (folded in after implementation feedback)
+
+The original cat did not read as cute or well-formed from the trailing chase
+camera. The rebuild keeps the existing contract — `group`, `head`, and `body`
+exports, `castShadow` via the post-build `group.traverse`, hit-flash limited
+to `fur`/`darkFur` — and swaps the primitives:
+
+- Body is a capsule, skull a sphere; face details (muzzle, eyes, blush,
+  whiskers, inner ears) hang off `head`; paws carry cream socks.
+- Hind-leg seams are covered by haunch spheres centered exactly on each hip
+  pivot, so the gait's rotation about that pivot leaves them stationary —
+  full seam coverage at every leg angle with zero animation cost.
+- Eyes are shallow domes (non-uniform scale, sunk into the skull). Their
+  highlights are parented to `head`, not the eyes: children of a
+  non-uniformly-scaled mesh inherit the scale and would render as squashed
+  lenses.
+- The tail's base is embedded inside the body capsule (tilt `π/4`, seated
+  low). At the earlier steeper tilt the cylinder's end-disc floated outside
+  the rear cap — a geometric bug, not a cosmetic one — and read as a hole
+  from the high camera.
+- The idle glance is a zero-centred two-frequency sine target
+  (`sin(t*0.55)*0.5 + sin(t*0.23 + 1.3)*0.2`, ~40° each way, non-repeating
+  rhythm). It is damped toward (rate 4) rather than assigned, because
+  `cancelPose()` zeroes `head.rotation` at pose start and end and an assigned
+  target would fight it.
+
 ## Risks / Trade-offs
 
 - [Multi-hit sweep makes the game much easier at max charge] → Zone is only

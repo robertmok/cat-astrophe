@@ -136,11 +136,15 @@ sweep will cover. A non-maxed swipe SHALL keep single-target behavior.
 ### Requirement: Max-charge swipe cooldown
 
 After a max-charge sweep, the paw SHALL enter a max-charge cooldown longer
-than the standard post-swipe cooldown. While the max-charge cooldown is
-active, the game SHALL NOT begin charging a new swipe. The charge indicator
-SHALL display the cooldown state and its progress so the player knows when
-the paw can charge again. A normal (non-maxed) swipe SHALL NOT trigger the
-max-charge cooldown.
+than the standard post-swipe cooldown. The max-charge cooldown SHALL NOT
+block the swipe input: a tap or a short hold SHALL still charge and release
+an ordinary single-target swipe while it runs. It SHALL instead cap how far
+the charge can build, below the maxed threshold, so no swipe performed during
+the cooldown can qualify as a max-charge sweep. That cap SHALL lift when the
+cooldown expires, so a hold spanning the expiry may still reach full charge.
+The charge indicator SHALL display the cooldown state and its progress so the
+player knows when the paw can charge again. A normal (non-maxed) swipe SHALL
+NOT trigger the max-charge cooldown.
 
 #### Scenario: Maxed sweep triggers the cooldown
 
@@ -148,14 +152,22 @@ max-charge cooldown.
 - **WHEN** the sweep resolves
 - **THEN** the paw enters a cooldown longer than the standard post-swipe
   cooldown
-- **AND** the paw cannot charge a new swipe until that cooldown ends
+- **AND** the paw cannot perform another max-charge sweep until that cooldown ends
 
-#### Scenario: Charging is blocked during cooldown
+#### Scenario: Normal swipe works during the cooldown
 
 - **GIVEN** the paw is on max-charge cooldown
-- **WHEN** the player holds the swipe input
-- **THEN** no charge builds and no swipe is performed
-- **AND** charging resumes normally once the cooldown ends
+- **WHEN** the player taps or briefly holds the swipe input and releases
+- **THEN** the charge builds and a single-target swipe is performed
+- **AND** only the standard post-swipe cooldown applies to it
+
+#### Scenario: Charge is capped below maxed during the cooldown
+
+- **GIVEN** the paw is on max-charge cooldown
+- **WHEN** the player holds the swipe input until the charge stops building
+- **THEN** the charge has not reached the maxed threshold
+- **AND** releasing performs a single-target swipe rather than a sweep
+- **AND** once the cooldown expires the charge may continue to full
 
 #### Scenario: Cooldown indicator is visible
 
@@ -192,3 +204,54 @@ encounter unavoidable.
 - **WHEN** the remaining pattern items are placed
 - **THEN** no scoring item is placed in either lane the Roomba occupies at
   the same depth
+
+### Requirement: Cat appearance and idle glance
+
+The cat SHALL be rendered as a rounded, well-formed quadruped — a capsule
+body, a spherical skull with a full face (muzzle, eyes, blush, whiskers,
+inner ears), and cream-colored socks on the paws — that reads cleanly from
+the trailing chase camera with no visible seams or artifacts. The eyes SHALL
+render as shallow domes set into the skull rather than protruding spheres.
+The hind-leg/body junction SHALL stay covered at every gait angle. The tail
+base SHALL be embedded in the body so no tail cross-section is visible from
+behind. When idle, the cat's head SHALL perform a slow glance that sweeps
+toward the camera in both directions on a non-repeating rhythm and returns
+smoothly to center, without conflicting with pose animations that reset head
+rotation.
+
+#### Scenario: Rounded silhouette from the chase camera
+
+- **GIVEN** the game is running and the camera trails the cat
+- **WHEN** the cat is seen from behind
+- **THEN** its body reads as a single rounded form with a full, well-formed
+  face and no gaps, floating parts, or seam artifacts
+
+#### Scenario: Hind-leg seams stay covered
+
+- **GIVEN** the cat is running with a full leg cycle
+- **WHEN** the hind legs rotate through any gait angle
+- **THEN** the hip joints remain covered and no leg/body seam is visible
+
+#### Scenario: Eyes read as domes
+
+- **GIVEN** the cat's face is visible to the camera
+- **WHEN** the player looks at the cat's eyes
+- **THEN** the eyes appear as shallow domes set into the skull, not balls
+  protruding from the face
+
+#### Scenario: Tail reads as a tail
+
+- **GIVEN** the camera views the cat from behind
+- **WHEN** the cat's tail is visible
+- **THEN** the tail emerges from the body as a continuous curve
+- **AND** no dark disc or hole is visible where the tail meets the body
+
+#### Scenario: Idle glance sweeps both ways
+
+- **GIVEN** the cat is idle (not sliding or swinging)
+- **WHEN** time passes
+- **THEN** the head turns toward the camera in alternating directions on a
+  slow, non-repeating rhythm
+- **AND** the head returns smoothly to center between glances
+- **AND** the glance does not conflict with pose animations that reset head
+  rotation

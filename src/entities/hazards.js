@@ -59,6 +59,19 @@ const ROOMBA_RES = {
 };
 
 /**
+ * Visual scale for one hazard type: the per-type override from
+ * CONFIG.visuals.hazardScaleByType when there is one, otherwise the shared
+ * CONFIG.visuals.hazardScale. Lives here because finishHazard below is the
+ * only place hazard scale is applied.
+ *
+ * @param {string} type one of CONFIG.hazards.types
+ * @returns {number} uniform scale for the hazard's root Group
+ */
+function hazardScaleFor(type) {
+  return CONFIG.visuals.hazardScaleByType[type] ?? CONFIG.visuals.hazardScale;
+}
+
+/**
  * Local item-record builder mirroring items.js's finishItem, with
  * `hazard: true`. Shadows are enabled on every mesh, same as items. The
  * `reset()` it attaches restores the record to its pristine spawn state so
@@ -68,6 +81,11 @@ function finishHazard(group, type) {
   group.traverse((node) => {
     if (node.isMesh) node.castShadow = true;
   });
+  // Visual scale (gameplay-updates task 5.1): hazards read clearly from the
+  // spawn depth, with a per-type bump for the slim props. Applied once at build
+  // time, so pooled `reset()` calls never touch it. Hit testing is lane-based
+  // (CONFIG.hazards.extents), not mesh-based — keep the two in step by hand.
+  group.scale.setScalar(hazardScaleFor(type));
   const item = { group, type, hit: false, hazard: true, vx: 0, vy: 0, spin: 0 };
   item.reset = () => {
     item.hit = false;
@@ -81,16 +99,114 @@ function finishHazard(group, type) {
 }
 
 /**
+ * Width of one lane, in world units. Lanes are the only spatial grammar the
+ * game uses — pattern spawning (gameplay-updates task 3.2), hazard lane
+ * reservations (task 3.3) and the max-charge sweep zone (task 4.2) all derive
+ * from it, so it lives here once.
+ */
+export function laneWidth() {
+  return (CONFIG.counter.halfWidth * 2) / CONFIG.lanes.count;
+}
+
+/** Centre x of lane `lane` (0 = left edge of the counter). */
+export function laneCenterX(lane) {
+  return -CONFIG.counter.halfWidth + laneWidth() * (lane + 0.5);
+}
+
+/** Lane index containing x, clamped to the counter. */
+export function laneIndexForX(x) {
+  const raw = Math.floor((x + CONFIG.counter.halfWidth) / laneWidth());
+  return Math.max(0, Math.min(CONFIG.lanes.count - 1, raw));
+}
+
+/**
+ * Bounds of the `zoneLanes`-wide sweep zone centred on the cat (gameplay-updates
+ * task 4.2).
+ *
+ * The zone is lane-aligned and always contains the cat's own lane, so a sweep
+ * never misses what the cat is standing directly in front of. Its second lane is
+ * the neighbour on the side the cat is leaning toward within its own lane, which
+ * keeps the reach symmetric across the counter: each outer lane is cleared only
+ * from its own lane, and the middle lane from anywhere on the counter.
+ *
+ * With an odd lane count and an even `zoneLanes` the zone can never sit exactly
+ * centred on the cat — it has to lean one way or the other. Tying that lean to
+ * the cat's position inside its lane keeps the bias predictable and lets the
+ * player choose which neighbour gets swept, rather than hard-coding it to the
+ * right (which `Math.round`'s round-half-up did).
+ */
+export function laneZoneBounds(centerX) {
+  const { zoneLanes } = CONFIG.paw;
+  const count = CONFIG.lanes.count;
+  const width = Math.min(zoneLanes, count);
+  const lane = laneIndexForX(centerX);
+  // Leaning left of the lane's centre pulls the zone onto the left neighbour.
+  // Dead on the centre counts as leaning right, so the tie-break is stable.
+  const start = Math.max(
+    0,
+    Math.min(count - width, lane - (centerX < laneCenterX(lane) ? 1 : 0)),
+  );
+  const end = start + width - 1;
+  const { halfWidth } = CONFIG.counter;
+  return {
+    start,
+    end,
+    lanes: width,
+    width: width * laneWidth(),
+    xMin: -halfWidth + start * laneWidth(),
+    xMax: -halfWidth + (end + 1) * laneWidth(),
+  };
+}
+
+/**
+ * Lanes a hazard of `type` blocks for spawning. The Roomba is wide enough to
+ * cover two lanes (gameplay-updates task 3.3), so pattern placement reserves
+ * both; everything else blocks a single lane.
+ */
+export function laneSpanFor(type) {
+  return type === 'roomba' ? 2 : 1;
+}
+
+/**
  * X position of a random lane, centred within the counter. Same lane math as
  * spawner.js; exported so main.js's hazard-spawn hook places hazards on the
  * same lanes as items.
  */
 export function randomLaneX() {
-  const { count } = CONFIG.lanes;
-  const { halfWidth } = CONFIG.counter;
-  const laneWidth = (halfWidth * 2) / count;
-  const lane = Math.floor(Math.random() * count);
-  return -halfWidth + laneWidth * (lane + 0.5);
+  return laneCenterX(Math.floor(Math.random() * CONFIG.lanes.count));
+}
+
+/**
+ * Lanes occupied by a hazard already sitting within `clearanceZ` of `z`
+ * (gameplay-updates task 3.3). Derived from the live `items` array rather than
+ * stored, so a reservation expires on its own once the hazard scrolls past the
+ * spawn depth — no bookkeeping to keep in sync.
+ *
+ * @param {Array} items shared record array (items + hazards)
+ * @param {number} z spawn depth
+ * @returns {Set<number>} reserved lane indices
+ */
+export function reservedLanes(items, z) {
+  const { clearanceZ } = CONFIG.spawner;
+  const reserved = new Set();
+  const count = CONFIG.lanes.count;
+  for (const item of items) {
+    if (!item.hazard) continue;
+    if (Math.abs(item.group.position.z - z) >= clearanceZ) continue;
+    const centre = laneIndexForX(item.group.position.x);
+    reserved.add(centre);
+    if (laneSpanFor(item.type) > 1) {
+      // Reserve the neighbour on the counter-centre side too, so an outer lane
+      // always stays clear and the pattern remains dodgeable.
+      const middle = (count - 1) / 2;
+      const neighbour =
+        centre === middle
+          ? Math.min(count - 1, centre + 1)
+          : centre + Math.sign(middle - centre);
+      if (neighbour >= 0 && neighbour < count) reserved.add(neighbour);
+    }
+  }
+  return reserved;
 }
 
 /**
@@ -107,26 +223,54 @@ export function randomLaneX() {
  *
  * @param {Array} items shared record array (items + hazards)
  * @param {number} z spawn depth the new record will occupy
+ * @param {object} [options]
+ * @param {Array<{x:number, z:number}>} [options.provisional] placements already
+ *   chosen for the current pattern; checked exactly like live records so the
+ *   members of one pattern never overlap each other (task 3.2).
+ * @param {Set<number>} [options.avoidLanes] lanes to skip, from reservedLanes()
+ *   (task 3.3).
+ * @param {number|null} [options.preferredLane] lane this record wants; taken
+ *   outright when free, otherwise the search falls through to random picks.
  * @returns {number} x position for the new record
  */
-export function findSpawnX(items, z) {
+export function findSpawnX(items, z, options = {}) {
   const { clearanceX, clearanceZ, overlapRetries } = CONFIG.spawner;
+  const { provisional = [], avoidLanes = null, preferredLane = null } = options;
+
+  // Minimum |x| separation from anything within clearanceZ of the spawn depth.
+  const separationAt = (x) => {
+    let min = Infinity;
+    for (const item of items) {
+      if (Math.abs(item.group.position.z - z) >= clearanceZ) continue;
+      const separation = Math.abs(item.group.position.x - x);
+      if (separation < min) min = separation;
+    }
+    for (const placed of provisional) {
+      if (Math.abs(placed.z - z) >= clearanceZ) continue;
+      const separation = Math.abs(placed.x - x);
+      if (separation < min) min = separation;
+    }
+    return min;
+  };
+
+  const laneFree = (lane) => !avoidLanes || !avoidLanes.has(lane);
+
+  // Preferred lane first: pattern members claim their lane outright, which is
+  // what lands a 3-item pattern in three distinct lanes.
+  if (preferredLane !== null && laneFree(preferredLane)) {
+    const x = laneCenterX(preferredLane);
+    if (separationAt(x) >= clearanceX) return x;
+  }
+
   let best = randomLaneX();
   let bestSeparation = -Infinity;
 
   for (let attempt = 0; attempt < overlapRetries; attempt += 1) {
-    const x = randomLaneX();
-
-    let blocked = false;
-    let minSeparation = Infinity;
-    for (const item of items) {
-      if (Math.abs(item.group.position.z - z) >= clearanceZ) continue;
-      const separation = Math.abs(item.group.position.x - x);
-      if (separation < clearanceX) blocked = true;
-      if (separation < minSeparation) minSeparation = separation;
-    }
-
-    if (!blocked) return x;
+    const lane = Math.floor(Math.random() * CONFIG.lanes.count);
+    if (!laneFree(lane)) continue;
+    const x = laneCenterX(lane);
+    const minSeparation = separationAt(x);
+    if (minSeparation >= clearanceX) return x;
     if (minSeparation > bestSeparation) {
       bestSeparation = minSeparation;
       best = x;

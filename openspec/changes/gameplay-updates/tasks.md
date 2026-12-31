@@ -2,8 +2,8 @@
 
 ## 1. Config tunables (capability: game-core)
 
-- [ ] 1.1 Add `CONFIG.paw.hitboxScale`, `CONFIG.paw.maxCharge`, and `CONFIG.paw.zoneLanes` in `src/config.js` (sibling to existing charge/cooldown tunables); verify `npm run dev` still boots with no errors
-- [ ] 1.2 Add `CONFIG.spawner.pattern = { minItems: 1, maxItems: 3 }` in `src/config.js`; verify values are within lane count and the game boots
+- [x] 1.1 Add `CONFIG.paw.hitboxScale`, `CONFIG.paw.maxCharge`, and `CONFIG.paw.zoneLanes` in `src/config.js` (sibling to existing charge/cooldown tunables); verify `npm run dev` still boots with no errors
+- [x] 1.2 Add `CONFIG.spawner.pattern = { minItems: 1, maxItems: 3 }` in `src/config.js`; verify values are within lane count and the game boots
 
 ## 2. On-screen touch controls (capability: touch-controls)
 
@@ -14,21 +14,21 @@
 
 ## 3. Multi-lane spawn patterns (capability: game-core)
 
-- [ ] 3.1 Extend `findSpawnX` in `src/entities/hazards.js` to accept provisional same-tick placements so pattern members check clearance against each other as well as existing records; verify no two spawned entities intersect at the spawn depth
-- [ ] 3.2 Add pattern placement to `src/game/spawner.js`: pick 1–3 items per spawn tick into distinct lanes using `CONFIG.spawner.pattern`, keeping hazard cadence unchanged; verify over several minutes of play that spawns arrive in patterns of 1–3 without overlaps
-- [ ] 3.3 Add lane-reservation bookkeeping so a hazard (Roomba spanning ~2 lanes) reserves its lanes for its depth window and pattern item placement skips them; verify Roomba encounters stay avoidable with a clear lane
+- [x] 3.1 Extend `findSpawnX` in `src/entities/hazards.js` to accept provisional same-tick placements so pattern members check clearance against each other as well as existing records; verify no two spawned entities intersect at the spawn depth
+- [x] 3.2 Add pattern placement to `src/game/spawner.js`: pick 1–3 items per spawn tick into distinct lanes using `CONFIG.spawner.pattern`, keeping hazard cadence unchanged; verify over several minutes of play that spawns arrive in patterns of 1–3 without overlaps
+- [x] 3.3 Add lane-reservation bookkeeping so a hazard (Roomba spanning ~2 lanes) reserves its lanes for its depth window and pattern item placement skips them; verify Roomba encounters stay avoidable with a clear lane
 
 ## 4. Enlarged hitbox and max-charge multi-hit sweep (capability: game-core)
 
-- [ ] 4.1 Apply `CONFIG.paw.hitboxScale` to the swipe hit test in `src/core/Game.js` so near-miss items at the reach-cone edge are struck; verify items on the cone boundary get whacked
-- [ ] 4.2 Branch the release handler on `charge >= CONFIG.paw.maxCharge`: perform a multi-hit sweep striking every scoring item within the 2-lane-wide zone centered on the cat's position, awarding points through the existing combo path; verify one maxed swipe clears items in two lanes and a partial swipe still hits only one target
-- [ ] 4.3 Add the highlight-zone visualization to `src/scene/chargeIndicator.js`: translucent 2-lane-wide zone on the counter in front of the cat, styled with the existing hot/pulse treatment, tracking the cat's x and visible only while charge is maxed; verify it appears at max charge, follows the cat, and disappears on release/complete
-- [ ] 4.4 Add `CONFIG.paw.maxChargeCooldown` in `src/config.js` and gate charging in `src/core/Game.js`: after a max-charge sweep the paw enters the longer max-charge cooldown instead of the standard one, and swipe presses are ignored while it is active; verify a second maxed swipe cannot charge until the cooldown ends and normal swipes still use only the standard cooldown
-- [ ] 4.5 Add a cooldown state to `src/scene/chargeIndicator.js`: during the max-charge cooldown the ring renders dimmed and refills as the cooldown progresses, then returns to the normal ready state; verify the indicator shows cooldown progress after a maxed sweep and clears when the paw can charge again
+- [x] 4.1 Apply `CONFIG.paw.hitboxScale` to the swipe hit test in `src/core/Game.js` so near-miss items at the reach-cone edge are struck; verify items on the cone boundary get whacked
+- [x] 4.2 Branch the release handler on `charge >= CONFIG.paw.maxCharge`: perform a multi-hit sweep striking every scoring item within the 2-lane-wide zone centered on the cat's position, awarding points through the existing combo path; verify one maxed swipe clears items in two lanes and a partial swipe still hits only one target
+- [x] 4.3 Add the highlight-zone visualization to `src/scene/chargeIndicator.js`: translucent 2-lane-wide zone on the counter in front of the cat, styled with the existing hot/pulse treatment, tracking the cat's x and visible only while charge is maxed; verify it appears at max charge, follows the cat, and disappears on release/complete
+- [x] 4.4 Add `CONFIG.paw.maxChargeCooldown` in `src/config.js` and gate charging in `src/core/Game.js`: after a max-charge sweep the paw enters the longer max-charge cooldown instead of the standard one, and swipe presses are ignored while it is active; verify a second maxed swipe cannot charge until the cooldown ends and normal swipes still use only the standard cooldown
+- [x] 4.5 Add a cooldown state to `src/scene/chargeIndicator.js`: during the max-charge cooldown the ring renders dimmed and refills as the cooldown progresses, then returns to the normal ready state; verify the indicator shows cooldown progress after a maxed sweep and clears when the paw can charge again
 
 ## 5. Larger item and hazard visuals (capability: game-core)
 
-- [ ] 5.1 Add `CONFIG.visuals.itemScale` (~1.35) and `CONFIG.visuals.hazardScale` (~1.15) and apply them via `group.scale.setScalar(...)` in `src/entities/items.js` and `src/entities/hazards.js` at pool creation, keeping shared geometry/materials intact; verify items are identifiable at spawn distance and pooled recycling still works
+- [x] 5.1 Add `CONFIG.visuals.itemScale` (~1.35) and `CONFIG.visuals.hazardScale` (~1.15) and apply them via `group.scale.setScalar(...)` in `src/entities/items.js` and `src/entities/hazards.js` at pool creation, keeping shared geometry/materials intact; verify items are identifiable at spawn distance and pooled recycling still works
 
 ## 6. Title-screen instructions (capability: title-screen)
 
@@ -38,7 +38,83 @@
 
 - [ ] 7.1 Full play-through on desktop (keyboard only, buttons hidden) and on a touch device/emulator: title → run → patterned spawns → max-charge sweep with zone visual → max-charge cooldown with indicator → game-over; confirm scoring, combos, hazards, and high-score persistence still behave as specced
 
+## 8. Cat appearance & idle polish (capability: game-core)
+
+- [x] 8.1 Rebuild the cat model in `src/entities/cat.js` as a rounded,
+  well-formed quadruped: capsule body, sphere skull, muzzle, eyes with
+  highlights, blush, whiskers, inner ears, and cream socks on the paws;
+  verify the silhouette reads as cute from the trailing chase camera
+- [x] 8.2 Add the idle head glance: a damped two-frequency sine sweep
+  (`sin(t*0.55)*0.5 + sin(t*0.23 + 1.3)*0.2`, ~40° each way, non-repeating)
+  that returns smoothly to center and coexists with `cancelPose()`; verify
+  the cat glances both directions while idle and the head resets cleanly when
+  a pose starts/ends
+- [x] 8.3 Add haunch spheres (fur, radius 0.16) centered on each hip pivot so
+  the hind-leg seam stays covered at every gait angle; verify no leg/body gap
+  appears through a full run cycle
+- [x] 8.4 Flatten the eyes into shallow domes sunk into the skull
+  (`scale(1, 1.2, 0.5)`, z −0.29) and reparent their highlights to `head` so
+  they don't inherit the eye's non-uniform scale; verify the eyes read as
+  domes, not protruding balls
+- [x] 8.5 Re-seat the tail (tilt `π/4`, position `(0, 0.38, 0.2)`) so its
+  base is embedded in the body capsule; verify no dark end-disc/hole is
+  visible from behind
+
 ## Workflow follow-up
 
 - Run `openspec validate gameplay-updates --strict` and resolve any warnings before implementation begins.
 - Archive the change after the implementation is merged and the specs are synced.
+
+## Verification status
+
+Implementation for sections 1, 3, 4 and 5 is complete and `npm run build` passes
+(21 modules, no errors). The in-task "verify" clauses that need a human at the
+controls are **not** yet done — they are covered by 7.1:
+
+- Runtime playtest of the max-charge sweep (zone highlight appears and tracks
+  the cat, a single maxed swipe clears both lanes, the dim ring refills and
+  blocks re-charging) — sections 4.1–4.5.
+- Several minutes of play watching for overlapping pattern spawns — 3.1/3.2,
+  and Roomba lane reservations leaving a clear lane — 3.3.
+- Items/hazards readable at spawn depth and pooled recycling — 5.1.
+
+Section 2 (touch controls) and 6.1 (title-screen copy) are not started.
+
+Section 8 (cat appearance & idle polish) is implemented and builds clean
+(21 modules, `✓ built in 568ms`); its visual checks — rounded silhouette,
+seam coverage through a full gait cycle, eye domes, tail — ride along with
+the 7.1 play-through.
+
+### Post-review refinements (applied after the first pass)
+
+- **4.2** — an ordinary swipe is now strictly single-target: `hitTestCone` picks
+  the one item sitting most squarely in the cone (ties broken by proximity) and
+  `hitTest` refuses a second strike for the rest of that swing. Two items side
+  by side therefore leave one survivor; only the maxed sweep clears both.
+- **4.3** — the zone is no longer a translucent rectangle with rails. It is a
+  procedural canvas paw print laid flat on the counter, pad at the cat and toes
+  marking the far edge of the reach. The silhouette comes from one shared texture
+  rather than a stack of circle meshes, so overlapping toes don't double-blend
+  into visible seams. Drawn in normal blending (additive amber washed out against
+  the pale counter), tinted `PAW_COLOR`, and it breathes with the charge pulse.
+  The print is drawn **once per swept lane**, centred on each lane and sized to
+  `PAW_LANE_FILL` of its width, so a cat standing between lanes can see which two
+  it will clear instead of reading one wide blob straddling both.
+- **4.4** — the max-charge cooldown does not refuse presses. `beginCharge` only
+  gates on the standard cooldown / swing, and `updatePaw` caps the bar at
+  `CONFIG.paw.chargeLockCap` (0.8) while `maxCooldown` is live, so a tap still
+  swipes normally and only the maxed sweep stays locked. The cap lifts the moment
+  the cooldown expires, so a hold spanning the expiry still tops out. The
+  rejected-press red flash is gone with it — nothing is rejected any more — and
+  the cooldown widget now keeps refilling while the player charges, since gating
+  it on `!charging` fired the "paw is free again" pop at the instant of the press.
+- **4.5** — the cooldown moved off the charge ring onto its own group at a fixed
+  scale: a ring of twelve soft bean pips that refill one at a time, each filling
+  pip swelling into place, a throbbing white-hot head marking progress, and a
+  paw-print pop that bursts out of the ring when the paw comes back online.
+- **Legibility pass on both silhouettes** — the original bubblegum pink sat too
+  close to the pale counter in luminance to read. `PAW_COLOR`/`COOL_PIP` are now
+  hot pink, and both the paw and the bean carry a deep-plum border baked into
+  their canvas texture. Baking it there rather than adding outline geometry costs
+  nothing per frame and survives tinting, since multiplying a dark outline by the
+  material colour keeps it dark.

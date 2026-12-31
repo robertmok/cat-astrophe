@@ -12,12 +12,17 @@
 // "Alternating with hazards (see 4)": hazards now exist (task 4.x), so main.js
 // passes the `spawnHazard` hook and hazards spawn alongside items; the hook is
 // still optional — with none supplied, only items spawn.
+//
+// Pattern spawning (gameplay-updates task 3.2): each spawn tick places a
+// weighted 1–3 item pattern instead of a lone item, one member per lane, with
+// hazard lanes reserved first (task 3.3) so a pattern never walls off the cat.
 
 import { CONFIG } from '../config.js';
 import { createItem as buildItem } from '../entities/items.js';
 // Shared lane maths — hazards.js owns the single definition (task 4.5 dedupe),
-// including the overlap-aware findSpawnX (game-improvements task 3.3).
-import { findSpawnX } from '../entities/hazards.js';
+// including the overlap-aware findSpawnX (game-improvements task 3.3) and the
+// lane reservations pattern spawning needs (gameplay-updates task 3.3).
+import { findSpawnX, reservedLanes } from '../entities/hazards.js';
 
 const ITEM_TYPES = ['mug', 'wineGlass', 'plate'];
 
@@ -25,6 +30,43 @@ const ITEM_TYPES = ['mug', 'wineGlass', 'plate'];
 function randomInterval() {
   const { intervalMin, intervalMax } = CONFIG.spawner;
   return intervalMin + Math.random() * (intervalMax - intervalMin);
+}
+
+/**
+ * Pattern size for one spawn tick (gameplay-updates task 3.2): a weighted pick
+ * from `minItems`..`maxItems`, biased toward the small end so a 3-item wall
+ * stays a treat rather than the norm. Clamped to the lane count so a pattern
+ * can never be asked for more lanes than the counter has.
+ */
+function pickPatternSize() {
+  const { minItems, maxItems } = CONFIG.spawner.pattern;
+  const { count } = CONFIG.lanes;
+  const max = Math.min(maxItems, count);
+  const min = Math.min(minItems, max);
+  // Weights fall off linearly with size: 3, 2, 1 for a 1..3 pattern.
+  const weights = [];
+  let total = 0;
+  for (let n = min; n <= max; n += 1) {
+    const weight = max - n + 1;
+    weights.push(weight);
+    total += weight;
+  }
+  let roll = Math.random() * total;
+  for (let i = 0; i < weights.length; i += 1) {
+    roll -= weights[i];
+    if (roll <= 0) return min + i;
+  }
+  return min;
+}
+
+/** Shuffle [0..count) so pattern members spread across the counter. */
+function shuffledLanes() {
+  const lanes = Array.from({ length: CONFIG.lanes.count }, (_, i) => i);
+  for (let i = lanes.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [lanes[i], lanes[j]] = [lanes[j], lanes[i]];
+  }
+  return lanes;
 }
 
 /**
@@ -52,13 +94,51 @@ export function createSpawner(scene, items, options = {}) {
 
   let timer = randomInterval();
 
-  function spawnAt(z) {
-    const type = ITEM_TYPES[Math.floor(Math.random() * ITEM_TYPES.length)];
+  /** Place one record of `type` at (x, z), add it to the scene and the array. */
+  function place(type, x, z) {
     const item = createItem(type);
-    item.group.position.set(findSpawnX(items, z), 0, z);
+    item.group.position.set(x, 0, z);
     scene.add(item.group);
     items.push(item);
     return item;
+  }
+
+  const randomType = () => ITEM_TYPES[Math.floor(Math.random() * ITEM_TYPES.length)];
+
+  /** Spawn a single item — used for the boot/restart seeding layout. */
+  function spawnAt(z) {
+    return place(randomType(), findSpawnX(items, z), z);
+  }
+
+  /**
+   * Spawn a pattern of 1–3 items into distinct lanes (gameplay-updates
+   * task 3.2). Each member is placed through findSpawnX with the lanes already
+   * claimed this tick passed as `avoidLanes` and the members placed so far as
+   * `provisional`, so no two members share a lane and none of them overlap
+   * each other or a record already near the spawn depth.
+   *
+   * If a member cannot find a free lane the pattern is placed one item short
+   * rather than doubling up on a lane — a 3-item wall with two members stacked
+   * would be undodgeable.
+   */
+  function spawnPattern(z) {
+    const size = pickPatternSize();
+    // Reservations are derived from the live array (task 3.3): a hazard that
+    // already sits at the spawn depth — the Roomba reserves two lanes — has
+    // those lanes taken away from the pattern before placement starts.
+    const avoidLanes = reservedLanes(items, z);
+    const provisional = [];
+    let placed = 0;
+
+    for (const lane of shuffledLanes()) {
+      if (placed >= size) break;
+      if (avoidLanes.has(lane)) continue;
+      const x = findSpawnX(items, z, { provisional, avoidLanes, preferredLane: lane });
+      place(randomType(), x, z);
+      provisional.push({ x, z });
+      placed += 1;
+    }
+    return placed;
   }
 
   // Seed a few items down the counter so the run has immediate action instead
@@ -82,8 +162,11 @@ export function createSpawner(scene, items, options = {}) {
     update(dt, speed) {
       timer -= dt;
       if (timer <= 0) {
-        spawnAt(spawnZ);
+        // Hazard first (gameplay-updates task 3.3): the hazard's lane
+        // reservation is derived from the live items array, so placing the
+        // hazard before the pattern is what lets the pattern skip its lanes.
         if (spawnHazard) spawnHazard(items, scene);
+        spawnPattern(spawnZ);
         timer = randomInterval();
       }
 

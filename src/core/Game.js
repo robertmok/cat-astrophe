@@ -31,7 +31,7 @@ import { createChargeIndicator } from '../scene/chargeIndicator.js';
 import { createCat } from '../entities/cat.js';
 import { createSpawner } from '../game/spawner.js';
 import { createScoreSystem } from '../game/ScoreSystem.js';
-import { createHazardPool, updateHazards, findSpawnX } from '../entities/hazards.js';
+import { createHazardPool, updateHazards, findSpawnX, laneZoneBounds } from '../entities/hazards.js';
 import { updateItemPhysics, createItemPool } from '../entities/items.js';
 import { createInput } from '../input.js';
 import { createGameLoop } from './GameLoop.js';
@@ -115,11 +115,35 @@ export function createGame({ mount, onStateChange, onGameOver } = {}) {
   }
 
   // --- Paw-swing controller (task 2.3): hold Space to charge (0 -> 1), release to swing ---
-  const { chargeTime, cooldown: pawCooldown, reach: pawReach, reachAngle, impulse, pop, spin } = CONFIG.paw;
+  const {
+    chargeTime,
+    cooldown: pawCooldown,
+    reach: pawReach,
+    reachAngle,
+    impulse,
+    pop,
+    spin,
+    hitboxScale,
+    maxCharge,
+    maxChargeCooldown,
+    chargeLockCap,
+  } = CONFIG.paw;
   const PULLBACK_MAX = 0.9;  // radians the paw lifts back over the shoulder at full charge
   const STRIKE_ANGLE = -0.6; // radians past rest where the forward sweep ends
   const SWING_TIME = 0.12;   // seconds the strike itself takes
   const RECOVERY_RATE = 10;  // exponential rate the paw eases back to its rest pose
+  // The cone is enlarged by hitboxScale (gameplay-updates task 4.1) so items
+  // sitting on the visual edge of the swipe get struck too. Clamped just under
+  // a right angle so the reach stays strictly forward — a flat 90° cone would
+  // reach sideways into the lane behind the cat.
+  const CONE_ANGLE_MAX = Math.PI / 2 - 0.05;
+  // Two items at effectively the same angle in the cone (gameplay-updates
+  // task 4.2): treated as a tie and broken by proximity instead of float noise.
+  const FACING_EPSILON = 1e-4;
+  // A charge locked by the max-charge cooldown has to stop strictly short of
+  // `maxCharge`, and `releaseSwing` tests with `>=`, so the cap falls a clear
+  // margin below the threshold rather than sitting on it.
+  const CHARGE_LOCK_MARGIN = 0.01;
 
   const paw = {
     charging: false,
@@ -127,13 +151,19 @@ export function createGame({ mount, onStateChange, onGameOver } = {}) {
     swinging: false,
     swingT: 0,
     swingFrom: 0,   // pullback angle at the moment of release
+    maxSweep: false, // this swing is a max-charge multi-hit sweep (gameplay-updates task 4.2)
     cooldown: 0,
+    maxCooldown: 0, // dedicated max-charge cooldown; caps the charge below maxed (gameplay-updates task 4.4)
     connected: false, // did this swing strike anything? (drives the whiff combo reset)
   };
 
   function beginCharge() {
     if (state !== 'playing') return; // no charging mid-spiral or after the run ends
     if (paw.charging || paw.swinging || paw.cooldown > 0) return;
+    // The max-charge cooldown deliberately does not refuse the press
+    // (gameplay-updates task 4.4, revised): a tap still swipes while the big
+    // sweep recharges. The lock only shows up as a ceiling on how far the
+    // charge can climb (see updatePaw), so the release cannot qualify as maxed.
     paw.charging = true;
     paw.charge = 0;
   }
@@ -144,14 +174,50 @@ export function createGame({ mount, onStateChange, onGameOver } = {}) {
     paw.swinging = true;
     paw.swingT = 0;
     paw.swingFrom = paw.charge * PULLBACK_MAX; // release from however far the charge got
+    // Maxed release upgrades the swipe to a multi-hit sweep
+    // (gameplay-updates task 4.2).
+    paw.maxSweep = paw.charge >= maxCharge;
     paw.connected = false;
+
+    // Play the matching body animation. The pose lives on cat.js's `rig`,
+    // which the paw controller never touches — only `pawPivot.rotation.x` is
+    // written from here — so the two animate independently and compose.
+    if (paw.maxSweep) {
+      cat.startPounce(); // leap off the counter and dive at the items
+    } else {
+      cat.startSwipe(swipeDir());
+    }
+  }
+
+  // Which way the cat turns for a swipe. It leans toward whichever lane it is
+  // currently sliding in; standing still, it alternates so repeated swipes do
+  // not all mirror the same side.
+  let lastSwipeDir = 1;
+  function swipeDir() {
+    const held = input.direction();
+    if (held !== 0) {
+      lastSwipeDir = held;
+      return held;
+    }
+    lastSwipeDir *= -1;
+    return lastSwipeDir;
   }
 
   function updatePaw(dt) {
     if (paw.cooldown > 0) paw.cooldown -= dt;
+    if (paw.maxCooldown > 0) paw.maxCooldown -= dt;
 
     if (paw.charging) {
-      paw.charge = Math.min(paw.charge + dt / chargeTime, 1);
+      // While the max-charge cooldown is live the bar climbs but stops short of
+      // the maxed threshold, so the ring never reaches its hot pulse and the
+      // release stays an ordinary single-target swipe. The ceiling lifts the
+      // instant the cooldown expires, so a hold that spans the expiry still
+      // tops out and maxes as normal.
+      const cap =
+        paw.maxCooldown > 0
+          ? Math.min(chargeLockCap, maxCharge - CHARGE_LOCK_MARGIN)
+          : 1;
+      paw.charge = Math.min(paw.charge + dt / chargeTime, cap);
       cat.pawPivot.rotation.x = paw.charge * PULLBACK_MAX;
     } else if (paw.swinging) {
       paw.swingT += dt;
@@ -160,7 +226,12 @@ export function createGame({ mount, onStateChange, onGameOver } = {}) {
       cat.pawPivot.rotation.x = MathUtils.lerp(paw.swingFrom, STRIKE_ANGLE, eased);
       if (t >= 1) {
         paw.swinging = false;
-        paw.cooldown = pawCooldown;
+        // A maxed sweep pays the longer dedicated cooldown
+        // (gameplay-updates task 4.4);
+        // an ordinary swipe still only pays the short standard one.
+        if (paw.maxSweep) paw.maxCooldown = maxChargeCooldown;
+        else paw.cooldown = pawCooldown;
+        paw.maxSweep = false;
         paw.charge = 0; // charge reset (task 2.3)
         if (!paw.connected) scoreSystem.resetCombo(); // whiff: swing hit nothing, combo resets (task 3.4)
       }
@@ -175,10 +246,15 @@ export function createGame({ mount, onStateChange, onGameOver } = {}) {
   function getSwingCone() {
     return {
       active: paw.swinging && paw.swingT <= SWING_TIME,
+      sweep: paw.maxSweep,
       origin: cat.group.position,
       direction: { x: 0, y: 0, z: -1 },
-      halfAngle: reachAngle,
+      halfAngle: Math.min(reachAngle * hitboxScale, CONE_ANGLE_MAX),
       reach: pawReach,
+      zone: laneZoneBounds(cat.group.position.x),
+      impulse,
+      pop,
+      spin,
     };
   }
 
@@ -188,7 +264,7 @@ export function createGame({ mount, onStateChange, onGameOver } = {}) {
   // { group: Object3D, type: string, hit: boolean, hazard?: boolean }
   const items = [];
 
-  // Sweeps the reach cone over every item each frame the swing is active, so
+  // The reach cone is swept over the items each frame the swing is active, so
   // an item scrolling into range mid-swing still gets struck. A struck item
   // gets a lateral impulse + pop + spin (consumed by the item physics in
   // task 3.3); a swing that ends without connecting resets the combo
@@ -197,8 +273,49 @@ export function createGame({ mount, onStateChange, onGameOver } = {}) {
     const cone = getSwingCone();
     if (!cone.active) return;
 
+    // An ordinary swipe is single-target: it connects with exactly one item,
+    // no matter how many are in the cone. `connected` doubles as the
+    // "this swing has already spent its hit" flag so a second item drifting
+    // into range on a later frame can't join the strike. Only the max-charge
+    // sweep is multi-hit.
+    if (!cone.sweep && paw.connected) return;
+
+    if (cone.sweep) hitTestSweep(items, cone);
+    else hitTestCone(items, cone);
+  }
+
+  // Max-charge sweep (gameplay-updates task 4.2): every scoring item inside the
+  // zoneLanes-wide highlight zone centred on the cat and within the swipe's
+  // depth reach is struck in one pass. Each hit still awards through the same
+  // combo path as a normal swipe.
+  function hitTestSweep(items, cone) {
+    const { zone } = cone;
+    const origin = cone.origin;
+
+    for (const item of items) {
+      if (item.hit || item.hazard) continue;
+
+      const x = item.group.position.x;
+      if (x < zone.xMin || x > zone.xMax) continue; // outside the lane zone
+
+      const dz = origin.z - item.group.position.z; // depth in front of the cat
+      if (dz < 0 || dz > cone.reach) continue; // behind the cat or out of reach
+
+      strike(item, x - origin.x, cone);
+    }
+  }
+
+  // Single-target reach cone (gameplay-updates task 4.1), widened by
+  // CONFIG.paw.hitboxScale. Picks exactly one victim: with two items side by
+  // side only the one sitting most squarely in the cone gets swiped off, and
+  // the other survives.
+  function hitTestCone(items, cone) {
     const origin = cone.origin;
     const cosHalf = Math.cos(cone.halfAngle);
+
+    let target = null;
+    let bestFacing = -Infinity; // alignment with the swipe direction, 1 = dead ahead
+    let bestDist = Infinity;
 
     for (const item of items) {
       if (item.hit || item.hazard) continue;
@@ -210,16 +327,32 @@ export function createGame({ mount, onStateChange, onGameOver } = {}) {
       if (dist === 0 || dist > cone.reach) continue;
 
       // The cone faces -z, so items in front of the cat have negative dz.
-      if (-dz / dist < cosHalf) continue;
+      const facing = -dz / dist;
+      if (facing < cosHalf) continue;
 
-      // Strike: knock the item away from the cat, up, and spinning.
-      item.hit = true;
-      item.vx = (dx >= 0 ? 1 : -1) * impulse;
-      item.vy = pop;
-      item.spin = spin;
-      scoreSystem.awardHit(item.type); // task 3.4: points = base * combo; combo bumps toward comboMax
-      paw.connected = true;
+      // Most centred item wins; a dead heat resolves to the closer of the two.
+      const closer =
+        facing > bestFacing + FACING_EPSILON ||
+        (Math.abs(facing - bestFacing) <= FACING_EPSILON && dist < bestDist);
+      if (closer) {
+        target = item;
+        bestFacing = facing;
+        bestDist = dist;
+      }
     }
+
+    if (!target) return;
+    strike(target, target.group.position.x - origin.x, cone);
+  }
+
+  // Strike: knock the item away from the cat, up, and spinning.
+  function strike(item, dx, cone) {
+    item.hit = true;
+    item.vx = (dx >= 0 ? 1 : -1) * cone.impulse;
+    item.vy = cone.pop;
+    item.spin = cone.spin;
+    scoreSystem.awardHit(item.type); // task 3.4: points = base * combo; combo bumps toward comboMax
+    paw.connected = true;
   }
 
   // --- Object pools (task 7.2): item/hazard records are recycled instead of
@@ -288,6 +421,12 @@ export function createGame({ mount, onStateChange, onGameOver } = {}) {
       paw.charging = false;
       paw.swinging = false;
       paw.charge = 0;
+      // Zeroing `charge` alone would strand the paw: `updatePaw` is gated to the
+      // `playing` state, so nothing runs to unwind `rotation.x` while the spiral
+      // owns the cat, and the strike paw would stay cocked mid-pullback for the
+      // whole tumble and only pop back after landing. Release it here, where the
+      // charge it came from is dropped.
+      cat.pawPivot.rotation.x = 0;
 
       cat.startSpiral();
       setState('cat-hit');
@@ -343,7 +482,9 @@ export function createGame({ mount, onStateChange, onGameOver } = {}) {
     paw.charging = false;
     paw.swinging = false;
     paw.charge = 0;
+    paw.maxSweep = false;
     paw.cooldown = 0;
+    paw.maxCooldown = 0;
     paw.connected = false;
 
     // Cat back to its start pose (also cancels an in-flight spiral).
@@ -396,7 +537,15 @@ export function createGame({ mount, onStateChange, onGameOver } = {}) {
       hitTest(items);
     }
 
-    chargeIndicator.update(dt, cat.group.position, paw.charge, state === 'playing' && paw.charging);
+    // The indicator reads the paw's max-charge state directly so the highlight
+    // zone and the cooldown refill stay in lockstep with the real gating
+    // (gameplay-updates tasks 4.3 / 4.5).
+    chargeIndicator.update(dt, cat.group.position, paw.charge, state === 'playing' && paw.charging, {
+      maxed: paw.charge >= maxCharge,
+      maxSweep: paw.maxSweep,
+      maxChargeCooldown,
+      maxCooldown: Math.max(0, paw.maxCooldown),
+    });
     cat.update(dt, state === 'playing' ? lateralSpeed : 0); // lateralSpeed drives lean/sway in cat.js
     kitchen.update(dt);
     if (state === 'title') {

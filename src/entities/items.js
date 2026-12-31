@@ -60,6 +60,9 @@ function finishItem(group, type) {
   group.traverse((node) => {
     if (node.isMesh) node.castShadow = true;
   });
+  // Visual scale (gameplay-updates task 5.1): applied once at build time, so a
+  // pooled `reset()` never touches it and the counter reads consistently.
+  group.scale.setScalar(CONFIG.visuals.itemScale);
   const item = { group, type, hit: false, hazard: false, vx: 0, vy: 0, spin: 0 };
   item.reset = () => {
     item.hit = false;
