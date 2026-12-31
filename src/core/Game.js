@@ -22,7 +22,7 @@
 // The only clock is GameLoop (core/GameLoop.js); this module never touches
 // requestAnimationFrame or renderer.setAnimationLoop directly.
 
-import { MathUtils } from 'three';
+import { MathUtils, Vector3 } from 'three';
 import { CONFIG } from '../config.js';
 import { createRenderer, createScene, bindResize } from '../scene/scene.js';
 import { createGameCamera } from '../scene/camera.js';
@@ -45,8 +45,11 @@ import { createGameLoop } from './GameLoop.js';
  * @param {(state: string) => void} [options.onStateChange] Fired on every state transition.
  * @param {(report: {score: number, bestCombo: number, highScore: number}) => void} [options.onGameOver]
  *   Fired once when the run ends, carrying the frozen report-card numbers.
+ * @param {(points: number) => void} [options.onSweepBonus]
+ *   Fired when a max-charge sweep striking two or more items pays its bonus,
+ *   carrying the bonus points (drives the HUD popup, gameplay-updates task 4.8).
  */
-export function createGame({ mount, onStateChange, onGameOver } = {}) {
+export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = {}) {
   // --- Scene foundations (task 1.2) ---
   const renderer = createRenderer(mount);
   const scene = createScene();
@@ -160,6 +163,8 @@ export function createGame({ mount, onStateChange, onGameOver } = {}) {
     swingT: 0,
     swingFrom: 0,   // pullback angle at the moment of release
     maxSweep: false, // this swing is a max-charge multi-hit sweep (gameplay-updates task 4.2)
+    sweepHits: 0,   // strikes landed by this swing; gates the multi-hit bonus (task 4.7)
+    sweepPoints: 0, // points those strikes earned, settled as the bonus at swing end
     cooldown: 0,
     maxCooldown: 0, // dedicated max-charge cooldown; caps the charge below maxed (gameplay-updates task 4.4)
     connected: false, // did this swing strike anything? (drives the whiff combo reset)
@@ -186,6 +191,8 @@ export function createGame({ mount, onStateChange, onGameOver } = {}) {
     // (gameplay-updates task 4.2).
     paw.maxSweep = paw.charge >= maxCharge;
     paw.connected = false;
+    paw.sweepHits = 0; // fresh per-swing tally for the multi-hit bonus (task 4.7)
+    paw.sweepPoints = 0;
 
     // Play the matching body animation. The pose lives on cat.js's `rig`,
     // which the paw controller never touches — only `pawPivot.rotation.x` is
@@ -234,6 +241,13 @@ export function createGame({ mount, onStateChange, onGameOver } = {}) {
       cat.pawPivot.rotation.x = MathUtils.lerp(paw.swingFrom, STRIKE_ANGLE, eased);
       if (t >= 1) {
         paw.swinging = false;
+        // A sweep that struck two or more items pays a bonus on the points it
+        // earned (gameplay-updates task 4.7); a single-item sweep pays none.
+        // Strikes only land while the cone is active, so the tally is final.
+        if (paw.maxSweep && paw.sweepHits >= 2) {
+          const bonus = scoreSystem.awardSweepBonus(paw.sweepPoints);
+          onSweepBonus?.(bonus); // HUD popup flash (gameplay-updates task 4.8)
+        }
         // A maxed sweep pays the longer dedicated cooldown
         // (gameplay-updates task 4.4);
         // an ordinary swipe still only pays the short standard one.
@@ -359,7 +373,9 @@ export function createGame({ mount, onStateChange, onGameOver } = {}) {
     item.vx = (dx >= 0 ? 1 : -1) * cone.impulse;
     item.vy = cone.pop;
     item.spin = cone.spin;
-    scoreSystem.awardHit(item.type); // task 3.4: points = base * combo; combo bumps toward comboMax
+    const points = scoreSystem.awardHit(item.type); // task 3.4: points = base * combo; combo bumps toward comboMax
+    paw.sweepHits += 1; // per-swing tally; only read for the multi-hit bonus (task 4.7)
+    paw.sweepPoints += points;
     paw.connected = true;
   }
 
@@ -605,6 +621,27 @@ export function createGame({ mount, onStateChange, onGameOver } = {}) {
     renderer.render(scene, camera);
   }
 
+  // --- Cat anchor for HUD popups (gameplay-updates task 4.8): project a
+  // point just above the cat's head into CSS pixel coordinates, so the bonus
+  // popup can float next to the cat instead of the HUD corner. Pure math —
+  // this module still never touches the DOM.
+  const BONUS_ANCHOR_Y = 1.35; // above the head group (y 0.78) and its ears
+  const anchorScratch = new Vector3();
+  function getCatAnchorScreen() {
+    anchorScratch.set(
+      cat.group.position.x,
+      cat.group.position.y + BONUS_ANCHOR_Y,
+      cat.group.position.z,
+    );
+    anchorScratch.project(camera); // NDC (-1..1)
+    const w = renderer.domElement.clientWidth;
+    const h = renderer.domElement.clientHeight;
+    return {
+      x: (anchorScratch.x * 0.5 + 0.5) * w,
+      y: (-anchorScratch.y * 0.5 + 0.5) * h,
+    };
+  }
+
   // --- Loop (task 5.1): the sole clock, via core/GameLoop.js ---
   const loop = createGameLoop({ renderer, update });
 
@@ -625,6 +662,8 @@ export function createGame({ mount, onStateChange, onGameOver } = {}) {
     getLives() {
       return lives;
     },
+    /** Cat head anchor in CSS pixels, for HUD popups (gameplay-updates task 4.8). */
+    getCatAnchorScreen,
     // Exposed for the HUD wiring (task 6.1) and restart (task 5.2).
     scoreSystem,
     loop,

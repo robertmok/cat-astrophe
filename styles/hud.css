@@ -88,6 +88,51 @@ body {
   color: #ffd166;
 }
 
+/* --- Multi-hit sweep bonus popup (gameplay-updates task 4.8) ---
+   Flashed above the cat's head when a max-charge sweep strikes two or more
+   items: pop in, hold, fade up. src/ui.js writes left/top every frame from
+   game.getCatAnchorScreen() so it rides with the cat's slide; the
+   translate(-50%, -100%) centers it over the anchor and is repeated inside
+   the keyframes so the pop animation doesn't clobber the centering. The
+   .hidden class (toggled by a timer in ui.js) takes the element out of the
+   layout between bonuses. */
+#bonus-popup {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -100%);
+  font-family: var(--font-cute);
+  font-size: 1.1rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: #ffd166; /* matches the combo accent — bonus reads as streak candy */
+}
+
+#bonus-popup.pop {
+  animation: bonus-pop 0.9s ease-out forwards;
+}
+
+@keyframes bonus-pop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -100%) translateY(4px) scale(0.8);
+  }
+  15% {
+    opacity: 1;
+    transform: translate(-50%, -100%) translateY(0) scale(1.08);
+  }
+  30% {
+    transform: translate(-50%, -100%) scale(1);
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -100%) translateY(-6px);
+  }
+}
+
 /* --- Yarn-ball lives --- */
 #lives {
   display: flex;
@@ -499,6 +544,11 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .cat-face,
   .cat-eyes {
+    animation: none;
+  }
+
+  /* No pop-in motion; ui.js's hide timer still removes the popup after 900ms. */
+  #bonus-popup.pop {
     animation: none;
   }
 }

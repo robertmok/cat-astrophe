@@ -16,6 +16,10 @@ const game = createGame({
   // Task 6.2: hand the endRun() report { score, bestCombo, highScore } to the
   // report-card modal. The modal's restart button calls game.restart() (5.2).
   onGameOver: (report) => hud.showReportCard(report),
+  // Task 4.8: flash the HUD popup over the cat's head when a max-charge
+  // sweep strikes 2+ items. `game` is resolved lazily — the callback only
+  // fires during play, long after createGame() returns.
+  onSweepBonus: (points) => hud.showBonusPopup(points, game.getCatAnchorScreen()),
 });
 
 // Wire the restart button and start the live HUD sync (score, combo, lives).

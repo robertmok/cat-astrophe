@@ -105,10 +105,11 @@ multiplier, reset by a hazard hit or a swing without hitting an item.
 
 Holding the swipe input for at least the full charge time SHALL mark the
 charge as maxed. Releasing a maxed charge SHALL perform a wide sweep that
-strikes every scoring item within a 2-lane-wide zone in front of the cat,
-centered on the cat's current position. While the charge is maxed, the game
-SHALL display a visible highlight zone on the counter showing the area the
-sweep will cover. A non-maxed swipe SHALL keep single-target behavior.
+strikes every scoring item within a 2-lane-wide zone centered on the cat.
+While the charge is maxed, the game SHALL display a visible highlight zone
+showing the sweep's coverage. A sweep that strikes two or more items SHALL
+award a bonus on the points it earned. A non-maxed swipe SHALL keep
+single-target behavior.
 
 #### Scenario: Maxed charge sweeps a 2-lane zone
 
@@ -132,6 +133,14 @@ sweep will cover. A non-maxed swipe SHALL keep single-target behavior.
 - **GIVEN** scoring items exist in multiple lanes within reach
 - **WHEN** the player releases the swipe input before the charge is maxed
 - **THEN** only the nearest item within the reach cone is struck
+
+#### Scenario: Multi-hit sweep earns a bonus
+
+- **GIVEN** two or more scoring items inside the 2-lane sweep zone
+- **WHEN** a maxed sweep strikes them
+- **THEN** a bonus is awarded on the points that sweep earned
+- **AND** a bonus indicator briefly appears near the cat showing the bonus amount
+- **AND** a sweep striking a single item earns no bonus
 
 ### Requirement: Max-charge swipe cooldown
 

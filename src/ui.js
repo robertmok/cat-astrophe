@@ -6,6 +6,10 @@
 //   - #combo-row    label + value row, hidden while the multiplier reads ×1
 //   - #lives        three .yarn-ball icons; spent lives get the .lost class
 //                   (grayscale dim, see styles/hud.css)
+//   - #bonus-popup  "Sweep Bonus +N!" flash for the max-charge multi-hit
+//                   bonus (gameplay-updates task 4.8); event-driven via
+//                   showBonusPopup(), positioned over the cat's head from
+//                   game.getCatAnchorScreen() each frame while it shows
 //   - #report-card  the "Bad Kitty" modal, populated from ScoreSystem's
 //                   endRun() report { score, bestCombo, highScore }
 //
@@ -24,6 +28,7 @@ export function createHud() {
   const comboRowEl = document.getElementById('combo-row');
   const livesEl = document.getElementById('lives');
   const yarnBalls = Array.from(document.querySelectorAll('#lives .yarn-ball'));
+  const bonusEl = document.getElementById('bonus-popup');
 
   const modalEl = document.getElementById('report-card');
   const finalScoreEl = document.getElementById('final-score');
@@ -35,6 +40,38 @@ export function createHud() {
   let shownScore = -1;
   let shownCombo = -1;
   let shownLives = -1;
+  let bonusTimer = 0;
+  let bonusVisible = false;
+
+  /** Park the popup at a CSS-pixel anchor (top-center of the text). */
+  function positionBonusPopup({ x, y }) {
+    bonusEl.style.left = `${x}px`;
+    bonusEl.style.top = `${y}px`;
+  }
+
+  /**
+   * Flash the multi-hit sweep bonus popup (gameplay-updates task 4.8) above
+   * the cat: shown once per award, riding with the cat's slide until the pop
+   * animation ends. Back-to-back bonuses restart the animation.
+   * @param {number} points - bonus points just awarded
+   * @param {{x: number, y: number}} [screenPos] - initial CSS-pixel anchor;
+   *   sync() keeps repositioning from game.getCatAnchorScreen() while shown
+   */
+  function showBonusPopup(points, screenPos = null) {
+    bonusEl.textContent = `Sweep Bonus +${points}!`;
+    if (screenPos) positionBonusPopup(screenPos);
+    clearTimeout(bonusTimer);
+    bonusEl.classList.remove('hidden', 'pop');
+    void bonusEl.offsetWidth; // force reflow so the animation restarts
+    bonusEl.classList.add('pop');
+    bonusVisible = true;
+    // The keyframes fade out at the same duration; hiding here guarantees the
+    // element is gone even under prefers-reduced-motion (animation: none).
+    bonusTimer = setTimeout(() => {
+      bonusEl.classList.add('hidden');
+      bonusVisible = false;
+    }, 900);
+  }
 
   /**
    * Push current game state into the HUD (dirty-checked). Safe to call every
@@ -64,6 +101,11 @@ export function createHud() {
       livesEl.setAttribute('aria-label', `${lives} lives remaining`);
       shownLives = lives;
     }
+
+    // Ride the bonus popup above the cat while it shows (task 4.8): the cat
+    // slides across the counter, so the anchor is re-projected every frame
+    // rather than fixed at award time.
+    if (bonusVisible) positionBonusPopup(game.getCatAnchorScreen());
   }
 
   /**
@@ -100,5 +142,5 @@ export function createHud() {
     requestAnimationFrame(frame);
   }
 
-  return { sync, showReportCard, bind };
+  return { sync, showReportCard, showBonusPopup, bind };
 }

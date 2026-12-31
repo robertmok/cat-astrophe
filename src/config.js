@@ -202,6 +202,11 @@ export const CONFIG = {
   scoring: {
     basePoints: { mug: 100, wineGlass: 150, plate: 75 },
     comboMax: 10, // combo multiplier cap
+    // Fraction of a sweep's earned points paid as a lump bonus when one
+    // max-charge sweep strikes two or more items (gameplay-updates task 4.7).
+    // A sweep landing a single item earns no bonus; the per-hit combo path is
+    // unchanged — the bonus is paid once, at swing end, on top of the strikes.
+    sweepMultiHitBonus: 0.5,
   },
 
   // --- Visual scale (gameplay-updates task 5.1) ---

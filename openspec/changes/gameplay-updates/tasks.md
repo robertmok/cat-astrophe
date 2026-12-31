@@ -28,6 +28,8 @@
 - [x] 4.4 Add `CONFIG.paw.maxChargeCooldown` in `src/config.js` and gate charging in `src/core/Game.js`: after a max-charge sweep the paw enters the longer max-charge cooldown instead of the standard one, and swipe presses are ignored while it is active; verify a second maxed swipe cannot charge until the cooldown ends and normal swipes still use only the standard cooldown
 - [x] 4.5 Add a cooldown state to `src/scene/chargeIndicator.js`: during the max-charge cooldown the ring renders dimmed and refills as the cooldown progresses, then returns to the normal ready state; verify the indicator shows cooldown progress after a maxed sweep and clears when the paw can charge again
 - [x] 4.6 Close the lane-boundary slip-through in the hazard↔cat collision pass (`src/core/Game.js`): replace the hardcoded 0.4 cat half-width with `CONFIG.hazards.catHalfWidth` (0.6) so a hazard's hit zone reaches the edge of its lane and a cat standing between two lanes gets hit; verify a hazard still only covers its own lanes and the kept-clear lane stays safe — rides along with 7.1
+- [x] 4.7 Award a multi-hit bonus when one max-charge sweep strikes two or more items: add `CONFIG.scoring.sweepMultiHitBonus` (0.5), track the per-swing strike count and earned points in `src/core/Game.js` (`paw.sweepHits`/`paw.sweepPoints`), and pay `ScoreSystem.awardSweepBonus` at swing end; verify a two-item maxed sweep pays the bonus on its earned points and a single-item sweep pays none — rides along with 7.1
+- [x] 4.8 Flash a bonus indicator when the multi-hit bonus pays: new `#bonus-popup` element in the HUD (`index.html`), `showBonusPopup(points)` in `src/ui.js` with a pop animation, positioned over the cat's head via a new `game.getCatAnchorScreen()` projection and re-tracked each frame while shown, and an `onSweepBonus` callback from `src/core/Game.js` wired in `src/main.js`; verify the popup shows the bonus amount above the cat on a two-item maxed sweep and not on a single-item one — rides along with 7.1
 
 ## 5. Larger item and hazard visuals (capability: game-core)
 
@@ -96,6 +98,9 @@ controls are **not** yet done — they are covered by 7.1:
   leaving the counter — 3.4.
 - Hazard hit zones covering their full lanes with no slip-through at lane
   boundaries, while the kept-clear lane stays dodgeable — 4.6.
+- A maxed sweep striking two items paying the multi-hit bonus on its earned
+  points while a single-item sweep pays none, with the bonus popup flashing
+  above the cat and tracking its slide — 4.7, 4.8.
 - Items/hazards readable at spawn depth and pooled recycling — 5.1.
 
 Section 6.1 (title-screen copy) is not started.

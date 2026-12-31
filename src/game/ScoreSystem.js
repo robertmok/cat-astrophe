@@ -40,6 +40,7 @@ function saveHighScore(key, score) {
 /**
  * @returns {{
  *   awardHit: (itemType: string) => number,
+ *   awardSweepBonus: (sweepPoints: number) => number,
  *   resetCombo: () => void,
  *   onMissedDespawn: () => void,
  *   endRun: () => { score: number, bestCombo: number, highScore: number },
@@ -48,7 +49,7 @@ function saveHighScore(key, score) {
  * }}
  */
 export function createScoreSystem() {
-  const { basePoints, comboMax } = CONFIG.scoring;
+  const { basePoints, comboMax, sweepMultiHitBonus } = CONFIG.scoring;
 
   let score = 0;
   let combo = 1; // multiplier applied to the next hit
@@ -69,6 +70,20 @@ export function createScoreSystem() {
       combo = Math.min(combo + 1, comboMax);
       bestCombo = Math.max(bestCombo, combo);
       return points;
+    },
+
+    /**
+     * Pay the max-charge multi-hit bonus (gameplay-updates task 4.7): a fixed
+     * fraction of the points a sweep already earned, settled once when the
+     * sweep resolves with two or more strikes. The combo multiplier is not
+     * touched — the strikes themselves already bumped it via awardHit().
+     * @param {number} sweepPoints - points the sweep's strikes earned
+     * @returns {number} bonus points awarded
+     */
+    awardSweepBonus(sweepPoints) {
+      const bonus = Math.round(sweepPoints * sweepMultiHitBonus);
+      score += bonus;
+      return bonus;
     },
 
     /** Reset the combo multiplier to 1x (swing whiff, task 2.5). */

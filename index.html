@@ -24,6 +24,12 @@
           <span id="combo" class="hud-combo">&times;1</span>
         </div>
       </div>
+      <!-- Multi-hit sweep bonus popup (gameplay-updates task 4.8): flashed by
+           src/ui.js showBonusPopup() when a max-charge sweep strikes two or
+           more items; positioned over the cat's head via
+           game.getCatAnchorScreen() and hidden between bonuses. Decorative —
+           the score readout already carries the value for screen readers. -->
+      <div id="bonus-popup" class="hidden" aria-hidden="true"></div>
       <div id="lives" aria-label="3 lives remaining">
         <span class="hud-label">Lives</span>
         <span class="yarn-ball"></span>
