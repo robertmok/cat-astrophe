@@ -48,6 +48,14 @@ unchanged.
 - **THEN** the button state is released so the cat stops sliding and any
   charge is released
 
+#### Scenario: Swipe button reads as a paw print
+
+- **GIVEN** the run is active on a touch device
+- **WHEN** the swipe button is rendered
+- **THEN** it appears as a round badge with a paw-print mark, distinguishable
+  from the Left and Right slide buttons
+- **AND** it keeps its accessible label describing the hold-to-charge action
+
 ### Requirement: Touch controls hidden when not playing
 
 The touch control buttons SHALL only be visible while a run is active. They

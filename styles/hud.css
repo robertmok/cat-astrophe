@@ -171,16 +171,89 @@ body {
   transform: scale(0.94);
 }
 
-/* The swipe is the game's biggest move — give it the bigger, warmer target. */
+/* The swipe is the game's biggest move — give it the bigger, warmer target,
+   dressed as a round paw badge instead of a square (task 2.5). */
 .touch-btn-swipe {
-  min-width: 5rem; /* 80px */
-  min-height: 5rem;
-  font-size: 1.1rem;
-  font-weight: 800;
-  letter-spacing: 0.05em;
+  width: 5.5rem; /* 88px circular target, above the 56px tap-target floor */
+  height: 5.5rem;
+  flex-direction: column;
+  gap: 0.1rem;
+  border-radius: 50%;
   color: #fff8ee;
   background: rgba(217, 79, 30, 0.65);
   border-color: rgba(255, 179, 186, 0.8);
+}
+
+/* Keep pointer events targeting the button itself so input.js's rect tests
+   and pressed class stay simple. */
+.touch-btn-swipe > * {
+  pointer-events: none;
+}
+
+/* Paw print: main pad + four toe pads, procedural like the yarn ball. */
+.paw-icon {
+  position: relative;
+  width: 2.4rem;
+  height: 1.9rem;
+}
+
+.paw-icon > span {
+  position: absolute;
+  background: #ffb3ba; /* palette pink, matches the modal accent */
+}
+
+.paw-pad {
+  left: 50%;
+  bottom: 0;
+  width: 1.4rem;
+  height: 1.05rem;
+  transform: translateX(-50%);
+  /* heart-ish pad: round top, gently tapered bottom */
+  border-radius: 48% 48% 46% 46% / 58% 58% 42% 42%;
+}
+
+.paw-toe {
+  width: 0.5rem;
+  height: 0.68rem;
+  border-radius: 50%;
+}
+
+/* Fan the toes over the pad: outer pair lower and tilted outward. */
+.paw-toe.toe-a {
+  left: 0;
+  bottom: 0.7rem;
+  width: 0.46rem;
+  height: 0.62rem;
+  transform: rotate(-24deg);
+}
+
+.paw-toe.toe-b {
+  left: 0.62rem;
+  bottom: 1.02rem;
+  transform: rotate(-8deg);
+}
+
+.paw-toe.toe-c {
+  left: 1.32rem;
+  bottom: 1.02rem;
+  transform: rotate(8deg);
+}
+
+.paw-toe.toe-d {
+  left: 1.94rem;
+  bottom: 0.7rem;
+  width: 0.46rem;
+  height: 0.62rem;
+  transform: rotate(24deg);
+}
+
+.paw-caption {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #fff8ee;
+  line-height: 1;
 }
 
 .touch-btn-swipe.pressed {

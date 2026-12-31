@@ -52,7 +52,17 @@
           type="button"
           aria-label="Hold to charge the paw, release to swipe"
         >
-          <span aria-hidden="true">Paw</span>
+          <!-- Procedural paw-print badge (gameplay-updates task 2.5): main
+               pad + four toe pads in CSS, no image assets — same convention
+               as the ball-of-yarn lives indicator. -->
+          <span class="paw-icon" aria-hidden="true">
+            <span class="paw-pad"></span>
+            <span class="paw-toe toe-a"></span>
+            <span class="paw-toe toe-b"></span>
+            <span class="paw-toe toe-c"></span>
+            <span class="paw-toe toe-d"></span>
+          </span>
+          <span class="paw-caption" aria-hidden="true">Paw</span>
         </button>
       </div>
     </div>
