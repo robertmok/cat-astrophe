@@ -245,7 +245,8 @@ safe, keeping hazard encounters dodgeable through the kept-clear lane.
 #### Scenario: No slip-through at lane boundaries
 
 - **GIVEN** a hazard occupies a lane as it passes the cat
-- **WHEN** the cat stands on the boundary between that lane and a neighbour
+- **WHEN** the cat stands on or just past the boundary between that lane and
+  a neighbour
 - **THEN** the collision registers and the hazard's effect applies
 
 #### Scenario: Clear lane stays dodgeable

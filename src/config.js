@@ -124,11 +124,16 @@ export const CONFIG = {
     launchHeight: 5.2, // hazard knock-away apex; matches kitchen.fanHeight
     launchSpin: 12, // radians per second imparted to a struck hazard
     // Half-extents used for the hazard-vs-cat AABB test (x/z are symmetric).
-    // Kept in step with each hazard's visual scale (CONFIG.visuals), so a
-    // bigger silhouette never means a hitbox that stops matching it.
+    // The cucumber and spray bottle are deliberately wider than their meshes:
+    // lanes are 2.0 units wide, so at mesh-sized extents (0.42 + catHalfWidth
+    // 0.6 ≈ 1.0) the hit zone stops at the lane edge and a cat standing just
+    // past a boundary slips through. At 0.7 the zone (1.3) reaches 0.3 into
+    // the neighbour lane, catching boundary-sitters while a cat centred in an
+    // unoccupied lane (2.0 from the hazard) stays safe. The roomba keeps its
+    // mesh-matched extent — it patrols two lanes and is already the widest.
     extents: {
-      cucumber: 0.42,
-      sprayBottle: 0.4,
+      cucumber: 0.7,
+      sprayBottle: 0.7,
       roomba: 0.4,
     },
     // Cat half-width for the lateral side of the same AABB test. Deliberately
@@ -219,10 +224,11 @@ export const CONFIG = {
     // Per-type overrides. The cucumber and spray bottle are slim props that
     // read as specks at the spawn depth, so they get a bigger bump than the
     // chunky two-lane roomba, which is already the widest hazard on the
-    // counter. Types missing here fall back to `hazardScale`.
+    // counter. The bump also grew (task 4.9) to match their widened hit
+    // extents. Types missing here fall back to `hazardScale`.
     hazardScaleByType: {
-      cucumber: 1.9,
-      sprayBottle: 1.8,
+      cucumber: 2.3,
+      sprayBottle: 2.2,
       roomba: 1.15,
     },
   },
