@@ -45,6 +45,7 @@ function saveHighScore(key, score) {
  *   onMissedDespawn: () => void,
  *   endRun: () => { score: number, bestCombo: number, highScore: number },
  *   reset: () => void,
+ *   getScore: () => number,
  *   snapshot: () => { score: number, combo: number, bestCombo: number, highScore: number },
  * }}
  */
@@ -117,6 +118,16 @@ export function createScoreSystem() {
       score = 0;
       combo = 1;
       bestCombo = 1;
+    },
+
+    /**
+     * Current run score without the rest of the snapshot — the speed ramp
+     * (gameplay-updates task 11.1) reads this every frame and doesn't need
+     * the combo/high-score fields or a fresh object each tick.
+     * @returns {number}
+     */
+    getScore() {
+      return score;
     },
 
     /** Read-only view for HUD consumers (task 6.1). */

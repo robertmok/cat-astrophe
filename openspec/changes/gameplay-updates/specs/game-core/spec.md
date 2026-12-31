@@ -335,3 +335,72 @@ reset head rotation.
 - **AND** the head returns smoothly to center between glances
 - **AND** the glance does not conflict with pose animations that reset head
   rotation
+
+### Requirement: Progressive speed ramp
+
+The world scroll speed SHALL start at the base speed and increase in fixed
+steps as the run's score grows, up to a configurable maximum. The ramped
+speed SHALL apply uniformly to the kitchen scroll, the approach of spawned
+items and hazards, and the cat's gait. A new run SHALL start back at the
+base speed.
+
+#### Scenario: Speed steps up with score
+
+- **GIVEN** a run is in progress with a score below the next step threshold
+- **WHEN** the run's score reaches a step threshold
+- **THEN** the scroll speed increases by the configured step size
+- **AND** items, hazards, kitchen segments, and the cat's gait all move at
+  the new speed
+
+#### Scenario: Speed is capped
+
+- **GIVEN** the scroll speed has reached the configured maximum
+- **WHEN** the score keeps increasing
+- **THEN** the scroll speed stays at the maximum
+
+#### Scenario: A new run restarts at base speed
+
+- **GIVEN** a run ended with the speed ramped above the base
+- **WHEN** the player starts a new run
+- **THEN** the scroll speed is back at the base speed
+
+### Requirement: Constant item spacing under the speed ramp
+
+The spawn interval SHALL shrink as the scroll speed rises so the spacing
+between spawn waves stays at the base-speed spacing and item density on the
+counter does not thin out. The scaled interval SHALL be floored at a
+configurable minimum.
+
+#### Scenario: Spawn spacing stays constant as speed rises
+
+- **GIVEN** the scroll speed has risen above the base speed
+- **WHEN** a new spawn tick fires
+- **THEN** the time until the next tick is scaled down by the speed ratio
+- **AND** the spacing between spawn waves matches the base-speed spacing
+
+#### Scenario: Interval scale is floored
+
+- **GIVEN** the scroll speed is far above the base speed
+- **WHEN** the spawn interval would shrink below the configured floor
+- **THEN** the floor value is used instead
+
+### Requirement: Score-driven hazard density
+
+The chance a spawn tick also releases a hazard SHALL grow from the base
+spawn chance toward a configurable maximum as the run's score climbs to a
+configured threshold. The chance SHALL NOT exceed the maximum, and a new run
+SHALL start back at the base chance.
+
+#### Scenario: Hazard density grows with score
+
+- **GIVEN** a run is in progress
+- **WHEN** the score climbs toward the hazard density threshold
+- **THEN** the chance a spawn tick also releases a hazard rises toward the
+  configured maximum
+- **AND** the chance never exceeds the maximum
+
+#### Scenario: Hazard density resets on a new run
+
+- **GIVEN** a run ended with hazard density grown above the base
+- **WHEN** the player starts a new run
+- **THEN** the hazard spawn chance is back at its base value

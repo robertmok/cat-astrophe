@@ -289,15 +289,15 @@ export function createCat() {
   };
 
   // Hind-leg gait tunables. `strideRate` is strides per world unit travelled,
-  // not strides per second, so the phase is derived from the same distance the
-  // counter actually scrolls (CONFIG.scroll.baseSpeed) rather than from wall
-  // time. That keeps the feet from sliding across the surface, and it means a
-  // speed ramp added later would turn the legs over automatically. `gaitSwing`
-  // is the peak hip rotation in radians; the two legs run half a cycle apart so
-  // one is always planted (a trot), which reads better than a gallop at this
-  // size.
+  // not strides per second, so the phase is derived from the distance the
+  // counter actually scrolls (the ramped speed passed into `update`, task
+  // 11.1) rather than from wall time. That keeps the feet from sliding across
+  // the surface and turns the legs over automatically as the speed ramp
+  // steps. `gaitSwing` is the peak hip rotation in radians; the two legs run
+  // half a cycle apart so one is always planted (a trot), which reads better
+  // than a gallop at this size.
   const GAIT = {
-    strideRate: 1.15,  // strides per world unit; ~6.9 strides/sec at baseSpeed 6
+    strideRate: 1.15,  // strides per world unit; ~8.6 strides/sec at baseSpeed 7.5
     gaitSwing: 0.42,   // peak hip rotation, radians
     gaitBlend: 9,      // how fast the gait fades in/out when a pose starts/stops
   };
@@ -463,9 +463,10 @@ export function createCat() {
   // ease out as a swipe or pounce takes the rig and ease back in when it ends,
   // instead of cutting from mid-stride to frozen. Positive `rotation.x` swings
   // the foot toward -z, i.e. forward toward the items.
-  function updateGait(dt) {
-    // Advance by distance scrolled, not by time, so the feet track the counter.
-    gaitPhase += CONFIG.scroll.baseSpeed * GAIT.strideRate * dt;
+  function updateGait(dt, scrollSpeed) {
+    // Advance by distance scrolled, not by time, so the feet track the
+    // counter — at whatever speed the run is currently scrolling (task 11.1).
+    gaitPhase += scrollSpeed * GAIT.strideRate * dt;
     // Wrap to keep the phase bounded over a long run.
     if (gaitPhase > Math.PI * 2) gaitPhase -= Math.PI * 2;
 
@@ -486,7 +487,7 @@ export function createCat() {
     }
   }
 
-  function update(dt, lateralSpeed = 0) {
+  function update(dt, lateralSpeed = 0, scrollSpeed = CONFIG.scroll.baseSpeed) {
     elapsed += dt;
 
     if (spiral) {
@@ -498,7 +499,7 @@ export function createCat() {
 
     // Hind-leg trot. Runs alongside the poses — it fades itself out while one is
     // playing, so it never has to fight the rig for control of the legs.
-    updateGait(dt);
+    updateGait(dt, scrollSpeed);
 
     // Idle undulation. Skipped while a pose is playing, otherwise the tail
     // sway and head bob below would overwrite the pose's values every frame.

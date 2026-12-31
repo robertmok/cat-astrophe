@@ -1,7 +1,7 @@
 // Spawn director (task 3.2) — rate-limited spawning of scoring items ahead of
 // the cat, plus the scroll translation and culling that makes them "approach".
 //
-// createSpawner(scene, items, options) -> { update(dt, speed), reset() }
+// createSpawner(scene, items, options) -> { update(dt, speed, intervalScale), reset() }
 //
 // Items are built by entities/items.js (task 3.1) and pushed into the same
 // `items` array the swing hit test (task 2.5) sweeps, so spawned items are
@@ -158,8 +158,13 @@ export function createSpawner(scene, items, options = {}) {
      * `speed` (+z), and cull items that pass behind the camera. Culling keeps
      * the array/scene bounded; missed-item scoring consequences belong to
      * task 3.4.
+     *
+     * `intervalScale` (gameplay-updates task 11.1, default 1) multiplies the
+     * random spawn interval: Game.js passes baseSpeed / currentSpeed so the
+     * spacing between spawn waves stays constant as the speed ramp steps up —
+     * the challenge rises through reaction time instead of stretched-out rows.
      */
-    update(dt, speed) {
+    update(dt, speed, intervalScale = 1) {
       timer -= dt;
       if (timer <= 0) {
         // Hazard first (gameplay-updates task 3.3): the hazard's lane
@@ -167,7 +172,7 @@ export function createSpawner(scene, items, options = {}) {
         // hazard before the pattern is what lets the pattern skip its lanes.
         if (spawnHazard) spawnHazard(items, scene);
         spawnPattern(spawnZ);
-        timer = randomInterval();
+        timer = randomInterval() * Math.max(intervalScale, CONFIG.spawner.ramp.floor);
       }
 
       const step = speed * dt;

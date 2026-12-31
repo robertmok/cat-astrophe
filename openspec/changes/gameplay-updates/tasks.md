@@ -42,7 +42,7 @@
 
 ## 7. Integration verification
 
-- [ ] 7.1 Full play-through on desktop (keyboard only, buttons hidden) and on a touch device/emulator: title → run → patterned spawns → max-charge sweep with zone visual → max-charge cooldown with indicator → game-over; confirm scoring, combos, hazards, and high-score persistence still behave as specced
+- [ ] 7.1 Full play-through on desktop (keyboard only, buttons hidden) and on a touch device/emulator: title → run → patterned spawns → max-charge sweep with zone visual → max-charge cooldown with indicator → difficulty ramp (speed steps up and caps, spawn spacing constant, hazard density grows, all reset on restart) → game-over; confirm scoring, combos, hazards, and high-score persistence still behave as specced
 
 ## 8. Cat appearance & idle polish (capability: game-core)
 
@@ -89,6 +89,27 @@
   tunables) repeated once per world unit — integer repeats along z so
   recycled segments tile seamlessly; verify the dark void is gone from both
   gaps and the tiles scroll with the kitchen — visual check folds into 7.1
+
+## 11. Progressive difficulty ramp (capability: game-core)
+
+- [x] 11.1 Add score-driven difficulty escalation, tuned after play-testing
+  showed the first pass (base 6.0, +0.5/500 pts, cap 10.0) too slow and easy
+  even at 20,000 score. Final shape — three coupled, capped mechanics:
+  - **Speed**: `CONFIG.scroll` base 7.5 u/s; `CONFIG.scroll.ramp`
+    (`stepScore: 250`, `stepSize: 0.6`, `maxSpeed: 19.5`) → 2.6× base at
+    5,000 points, via the `scrollSpeed()` helper in `src/core/Game.js` and a
+    new `scoreSystem.getScore()`; threaded through `kitchen.update(dt,
+    speed)`, `spawner.update(...)`, and the cat's gait.
+  - **Spacing**: `spawner.update(dt, speed, intervalScale)` scales the spawn
+    interval by `baseSpeed / currentSpeed` (floored at
+    `CONFIG.spawner.ramp.floor` 0.3) so item spacing stays constant and the
+    challenge is reaction time, not stretched rows.
+  - **Hazard density**: effective spawn chance grows from
+    `CONFIG.hazards.spawnChance` 0.35 toward `maxSpawnChance` 0.55 as score
+    reaches `spawnChanceRampScore` 10,000, applied in Game.js's
+    `spawnHazard` hook.
+  - Restart resets the score, so all three drop back to base with no extra
+    wiring; runtime play-feel checks ride along with 7.1.
 
 ## Workflow follow-up
 
@@ -141,6 +162,17 @@ Section 10 (tiled floor in the wall gaps) is implemented in
 src/scene/kitchen.js with its palette tunables in src/config.js; its visual
 checks — no dark void in either gap, tiles aligned across recycled segments,
 floor scrolling with the kitchen — ride along with the 7.1 play-through.
+
+Section 11 (progressive difficulty ramp) is implemented: `CONFIG.scroll` /
+`CONFIG.scroll.ramp` / `CONFIG.spawner.ramp` / `CONFIG.hazards` density
+tunables, the `scrollSpeed()` helper and per-frame threading in
+src/core/Game.js (one speed shared by kitchen, spawner, and cat gait, plus
+the speed-coupled interval scale and the score-ramped hazard chance),
+`getScore()` in src/game/ScoreSystem.js, and speed arguments in
+src/scene/kitchen.js, src/entities/cat.js, and src/game/spawner.js. Its
+play-feel checks — speed stepping and cap, constant spawn spacing, growing
+hazard density, and the reset-on-restart behaviour — ride along with the 7.1
+play-through.
 
 ### Post-review refinements (applied after the first pass)
 

@@ -73,6 +73,20 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
   //     multiplier, and a guarded localStorage high score ---
   const scoreSystem = createScoreSystem();
 
+  // --- Progressive speed ramp (gameplay-updates task 11.1) ---
+  // The run's current scroll speed, derived fresh each frame from the score:
+  // baseSpeed plus one stepSize per full stepScore crossed, capped at
+  // maxSpeed. Score-driven so skilled play speeds the run up; the cap keeps
+  // it playable (spawn intervals are time-based — past the cap, faster
+  // scrolling would only stretch item spacing). A restart resets the score,
+  // which drops the speed back to base with no extra wiring; the title
+  // attract mode runs at score 0, i.e. base speed.
+  const { ramp } = CONFIG.scroll;
+  function scrollSpeed() {
+    const steps = Math.floor(scoreSystem.getScore() / ramp.stepScore);
+    return Math.min(CONFIG.scroll.baseSpeed + steps * ramp.stepSize, ramp.maxSpeed);
+  }
+
   // --- State machine (task 5.1; title state: game-improvements task 1.3) ---
   let state = 'title';
   let lives = CONFIG.hazards.lives;
@@ -398,8 +412,15 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
    * (`item.hazard`), so they can't be swatted.
    */
   function spawnHazard(items, scene) {
-    const { types, spawnChance } = CONFIG.hazards;
-    if (Math.random() >= spawnChance) return;
+    const { types, spawnChance, maxSpawnChance, spawnChanceRampScore } = CONFIG.hazards;
+    // Hazard density ramp (gameplay-updates task 11.1): the effective chance
+    // grows from spawnChance toward maxSpawnChance as the run's score climbs
+    // to spawnChanceRampScore, so late runs face more obstacles on top of the
+    // faster scroll. The score read lives here because this hook owns the
+    // spawn decision.
+    const rampT = Math.min(1, scoreSystem.getScore() / spawnChanceRampScore);
+    const chance = spawnChance + (maxSpawnChance - spawnChance) * rampT;
+    if (Math.random() >= chance) return;
     const type = types[Math.floor(Math.random() * types.length)];
     const item = hazardPool.acquire(type);
     // Overlap-aware placement (game-improvements task 3.3): hazards share the
@@ -585,15 +606,23 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
       maxChargeCooldown,
       maxCooldown: Math.max(0, paw.maxCooldown),
     });
-    cat.update(dt, state === 'playing' ? lateralSpeed : 0); // lateralSpeed drives lean/sway in cat.js
-    kitchen.update(dt);
+    // One speed for the whole world this frame (task 11.1): kitchen scroll,
+    // item/hazard approach, and the cat's gait all read it, so nothing can
+    // desync when the ramp steps.
+    const speed = scrollSpeed();
+    cat.update(dt, state === 'playing' ? lateralSpeed : 0, speed); // lateralSpeed drives lean/sway in cat.js
+    kitchen.update(dt, speed);
+    // Speed-coupled spawn rate (task 11.1): shrink the spawn interval as the
+    // speed ramps so item spacing stays constant — reaction time, not
+    // stretched rows, is the escalating challenge.
+    const intervalScale = CONFIG.scroll.baseSpeed / speed;
     if (state === 'title') {
       // Attract mode: seeded items scroll past the title screen as backdrop,
       // but the spawner's timer is frozen (dt 0) so the counter can't fill up
       // while the player lingers on the title.
-      spawner.update(0, CONFIG.scroll.baseSpeed);
+      spawner.update(0, speed, intervalScale);
     } else {
-      spawner.update(dt, CONFIG.scroll.baseSpeed);
+      spawner.update(dt, speed, intervalScale);
     }
     // Hazard per-frame updates (task 4.1): Roomba patrol via the `update(dt)`
     // closure on Roomba records. No-op for other hazard types.

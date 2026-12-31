@@ -513,9 +513,11 @@ export function createKitchen(scene) {
 
   return {
     group,
-    update(dt) {
-      // Scroll: segments slide toward the camera (+Z) at the base speed.
-      const step = CONFIG.scroll.baseSpeed * dt;
+    update(dt, speed = CONFIG.scroll.baseSpeed) {
+      // Scroll: segments slide toward the camera (+Z) at the run's current
+      // speed — base speed ramped by score (CONFIG.scroll.ramp), passed in by
+      // Game.js so the set never desyncs from the items on it.
+      const step = speed * dt;
       for (const segment of segments) {
         segment.position.z += step;
 

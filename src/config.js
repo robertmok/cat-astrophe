@@ -13,7 +13,23 @@ export const CONFIG = {
 
   // --- Endless scroll (task 1.5) ---
   scroll: {
-    baseSpeed: 6.0, // counter-world units per second
+    baseSpeed: 7.5, // counter-world units per second
+    // --- Progressive speed ramp (gameplay-updates task 11.1) ---
+    // Score-driven escalation: scroll speed = baseSpeed +
+    // floor(score / stepScore) * stepSize, capped at maxSpeed. Steps (not a
+    // continuous ramp) keep the escalation readable and the tunables obvious.
+    // 250-point steps of +0.6 u/s reach the 19.5 cap (2.6× base) at 5,000
+    // points. The cap keeps the run playable: the spawner's interval shrinks
+    // with speed (spawner.ramp) so item *spacing* stays roughly constant —
+    // without it, faster scrolling would only stretch spacing instead of
+    // raising the challenge. Hazard density also scales via
+    // hazards.spawnChanceRamp. The ramp lives in Game.js (`scrollSpeed`) and
+    // flows through the kitchen scroll, the spawner, and the cat's gait.
+    ramp: {
+      stepScore: 250, // points needed per speed step
+      stepSize: 0.6, // world units/s added per step
+      maxSpeed: 19.5, // ceiling (2.6× base) reached at 5,000 points
+    },
     segmentLength: 16, // length of one recyclable kitchen segment
     segmentCount: 6, // segments kept alive; covers +L behind to -(count-2)*L ahead
     // Segment centres past this +z wrap around. Must exceed the camera's z
@@ -29,6 +45,14 @@ export const CONFIG = {
     despawnZ: 12, // items past this +z (behind the camera) are culled
     intervalMin: 0.8, // min seconds between spawns (rate limiting)
     intervalMax: 1.6, // max seconds between spawns
+    // --- Speed-coupled spawn rate (gameplay-updates task 11.1) ---
+    // The interval is scaled by baseSpeed / currentSpeed, so item spacing on
+    // the counter stays constant as the speed ramp steps up and the challenge
+    // comes from reaction time instead of stretched-out rows. `floor` (0.3)
+    // is a safety clamp: with the current cap the smallest scale is
+    // 7.5 / 19.5 ≈ 0.385, so it only binds if `maxSpeed` is raised or the
+    // cap removed — then intervals stop shrinking instead of collapsing.
+    ramp: { floor: 0.3 },
     seedSpacing: 15, // z-gap between items pre-placed at boot
     // --- Multi-lane spawn patterns (gameplay-updates task 3.2) ---
     // One spawn tick places a pattern of 1–3 items into distinct lanes.
@@ -111,6 +135,12 @@ export const CONFIG = {
   hazards: {
     types: ['cucumber', 'sprayBottle', 'roomba'],
     spawnChance: 0.35, // chance a spawn tick also releases a hazard
+    // Hazard density ramp (gameplay-updates task 11.1): the effective chance
+    // is spawnChance + (maxChance - spawnChance) * min(1, score /
+    // spawnChanceRampScore), so hazards go from 35% to 55% of ticks by 10,000
+    // points. Applied in Game.js's spawnHazard hook, which owns the score read.
+    spawnChanceRampScore: 10000, // score at which the chance reaches its max
+    maxSpawnChance: 0.55,
     roomba: {
       // Lateral speed in world units per second. The patrol span itself is
       // derived from the two lanes the Roomba occupies at spawn (see
