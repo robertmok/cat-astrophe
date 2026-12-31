@@ -26,6 +26,7 @@
 - [x] 4.3 Add the highlight-zone visualization to `src/scene/chargeIndicator.js`: translucent 2-lane-wide zone on the counter in front of the cat, styled with the existing hot/pulse treatment, tracking the cat's x and visible only while charge is maxed; verify it appears at max charge, follows the cat, and disappears on release/complete
 - [x] 4.4 Add `CONFIG.paw.maxChargeCooldown` in `src/config.js` and gate charging in `src/core/Game.js`: after a max-charge sweep the paw enters the longer max-charge cooldown instead of the standard one, and swipe presses are ignored while it is active; verify a second maxed swipe cannot charge until the cooldown ends and normal swipes still use only the standard cooldown
 - [x] 4.5 Add a cooldown state to `src/scene/chargeIndicator.js`: during the max-charge cooldown the ring renders dimmed and refills as the cooldown progresses, then returns to the normal ready state; verify the indicator shows cooldown progress after a maxed sweep and clears when the paw can charge again
+- [x] 4.6 Close the lane-boundary slip-through in the hazard↔cat collision pass (`src/core/Game.js`): replace the hardcoded 0.4 cat half-width with `CONFIG.hazards.catHalfWidth` (0.6) so a hazard's hit zone reaches the edge of its lane and a cat standing between two lanes gets hit; verify a hazard still only covers its own lanes and the kept-clear lane stays safe — rides along with 7.1
 
 ## 5. Larger item and hazard visuals (capability: game-core)
 
@@ -92,6 +93,8 @@ controls are **not** yet done — they are covered by 7.1:
   and Roomba lane reservations leaving a clear lane — 3.3.
 - Roomba patrol sweeping its full two-lane span at the raised speed without
   leaving the counter — 3.4.
+- Hazard hit zones covering their full lanes with no slip-through at lane
+  boundaries, while the kept-clear lane stays dodgeable — 4.6.
 - Items/hazards readable at spawn depth and pooled recycling — 5.1.
 
 Section 6.1 (title-screen copy) is not started.

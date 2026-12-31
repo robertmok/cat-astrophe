@@ -131,6 +131,13 @@ export const CONFIG = {
       sprayBottle: 0.4,
       roomba: 0.4,
     },
+    // Cat half-width for the lateral side of the same AABB test. Deliberately
+    // wider than the cat's ~0.4-wide body mesh: lanes are 2.0 units wide, so
+    // with a 0.4 cat half-width a hazard's hit zone (0.4 + 0.4 = 0.8) leaves a
+    // slip-through gap at every lane boundary. At 0.6 the zone (1.0+) reaches
+    // the lane edge, so a hazard covers its whole lane — while standing mid-way
+    // in the kept-clear lane (2.0 from any hazard centre) stays safe.
+    catHalfWidth: 0.6,
     // --- Cat spiral launch (tasks 4.3 / 5.1) ---
     spiral: {
       duration: 1.4, // seconds for the full up-and-back spiral arc

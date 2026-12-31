@@ -225,6 +225,26 @@ stays dodgeable through the kept-clear lane.
   footprint
 - **AND** it never leaves the counter or crosses into the unoccupied lane
 
+### Requirement: Hazard hit zones cover their lanes
+
+A hazard's collision test SHALL cover the full width of the lane(s) the
+hazard occupies, so a cat positioned between a hazard lane and an adjacent
+lane is hit rather than slipping through a gap at the lane boundary. A cat
+standing in the middle of a lane the hazard does not occupy SHALL remain
+safe, keeping hazard encounters dodgeable through the kept-clear lane.
+
+#### Scenario: No slip-through at lane boundaries
+
+- **GIVEN** a hazard occupies a lane as it passes the cat
+- **WHEN** the cat stands on the boundary between that lane and a neighbour
+- **THEN** the collision registers and the hazard's effect applies
+
+#### Scenario: Clear lane stays dodgeable
+
+- **GIVEN** a hazard occupies one or two lanes
+- **WHEN** the cat stands in the middle of the unoccupied lane
+- **THEN** no collision occurs and the hazard passes harmlessly
+
 ### Requirement: Cat appearance and idle glance
 
 The cat SHALL be rendered as a rounded, well-formed quadruped — capsule body,

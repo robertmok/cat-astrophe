@@ -413,7 +413,10 @@ export function createGame({ mount, onStateChange, onGameOver } = {}) {
       const half = CONFIG.hazards.extents[item.type]; // per-type half-extents (design.md §4.3)
       const dx = Math.abs(item.group.position.x - cat.group.position.x);
       const dz = Math.abs(item.group.position.z - cat.group.position.z);
-      if (dx > 0.4 + half || dz > 0.75 + half) continue; // AABB miss
+      // The cat's half-width is wider than its mesh on purpose (see config):
+      // it closes the slip-through gap at lane boundaries between a hazard and
+      // an adjacent lane, while the kept-clear lane remains dodgeable.
+      if (dx > CONFIG.hazards.catHalfWidth + half || dz > 0.75 + half) continue; // AABB miss
 
       // Contact: the hazard launches up in a spin (whack physics take over:
       // arcs, despawns below the floor) and the cat spirals to the fan.
