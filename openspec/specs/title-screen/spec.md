@@ -14,9 +14,10 @@ before the run starts.
 The game SHALL present a title screen when the page loads, before any gameplay
 begins. The title screen SHALL display the game title, a visible "how to play"
 instructions block covering the control scheme (arrow keys to slide, hold and
-release Spacebar to charge and swipe the paw), the goal (whack mugs, wine
-glasses, and plates for points), and the hazards to avoid (cucumbers, spray
-bottles, Roombas), and a Start action.
+release Spacebar to charge and swipe the paw, plus the on-screen Left/Right and
+swipe buttons on touch devices), the goal (whack mugs, wine glasses, and plates
+for points), the hazards to avoid (cucumbers, spray bottles, Roombas), and a
+Start action.
 
 #### Scenario: Page loads into the title screen
 
@@ -32,6 +33,13 @@ bottles, Roombas), and a Start action.
 - **THEN** it explains sliding, the charge-and-release swipe, scoring items,
   and hazards
 - **AND** the text remains readable against the screen background
+
+#### Scenario: Touch controls are documented
+
+- **GIVEN** the title screen is visible on a touch device
+- **WHEN** the player reads the instructions block
+- **THEN** it mentions the on-screen Left/Right and swipe buttons
+- **AND** the keyboard instructions remain listed
 
 #### Scenario: Title screen stays usable on short viewports
 
