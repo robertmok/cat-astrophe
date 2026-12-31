@@ -38,7 +38,8 @@ See `proposal.md` — Why. Relevant current state:
 - No new rendering pipeline, no textures, no additional dependencies
   (vanilla JS + Three.js only).
 - No virtual joystick or gesture-swipe on the canvas — discrete buttons only.
-- No changes to hazard collision, lives, combo scoring rules, or HUD layout.
+- No changes to hazard collision, lives, or combo scoring rules; the only
+  HUD change is the readout labels (Decision 8).
 - No desktop pointer (mouse-click) controls; buttons target touch devices.
 
 ## Decisions
@@ -176,6 +177,22 @@ to `fur`/`darkFur` — and swaps the primitives:
   rhythm). It is damped toward (rate 4) rather than assigned, because
   `cancelPose()` zeroes `head.rotation` at pose start and end and an assigned
   target would fight it.
+
+### 8. HUD readout labels and a shared cute font (folded in after review)
+
+The HUD showed bare numbers and yarn-ball icons with nothing saying what
+they were. Each value keeps its existing id (`#score`, `#combo`) so the
+dirty-checked sync in `src/ui.js` is untouched; the labels are sibling
+`.hud-label` spans inside a `.hud-stat` flex row. Labels *inside* the value
+elements would be erased the next time `textContent` is written — which
+happens on every whack.
+
+The combo label and value live in one `#combo-row` wrapper that hides as a
+unit while the multiplier reads ×1, so no orphaned "Combo" label sits over
+nothing. The title heading's rounded font stack moves into a `--font-cute`
+custom property that both the heading and the HUD reference: a consistent
+cute look across screens, and no web-font dependency — the game ships as
+static files, so a font CDN would add a runtime network requirement.
 
 ## Risks / Trade-offs
 

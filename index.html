@@ -10,15 +10,22 @@
     <!-- 3D gameplay canvas mounts here -->
     <div id="app"></div>
 
-    <!-- HUD overlay: score, combo multiplier, three yarn-ball lives.
-         Populated/updated by the HUD module; static markup here so the
-         scaffold renders without any JS wiring yet. -->
+    <!-- HUD overlay: score, combo multiplier, three yarn-ball lives — each
+         readout with a text label beside its value. Populated/updated by the
+         HUD module; static markup here so the scaffold renders without JS. -->
     <div id="hud" class="hidden">
       <div id="hud-stats">
-        <div id="score" class="hud-value">0</div>
-        <div id="combo" class="hud-combo hidden">&times;1</div>
+        <div class="hud-stat">
+          <span class="hud-label">Score</span>
+          <span id="score" class="hud-value">0</span>
+        </div>
+        <div id="combo-row" class="hud-stat hidden">
+          <span class="hud-label">Combo</span>
+          <span id="combo" class="hud-combo">&times;1</span>
+        </div>
       </div>
       <div id="lives" aria-label="3 lives remaining">
+        <span class="hud-label">Lives</span>
         <span class="yarn-ball"></span>
         <span class="yarn-ball"></span>
         <span class="yarn-ball"></span>

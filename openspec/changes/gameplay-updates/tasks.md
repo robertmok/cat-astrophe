@@ -60,6 +60,19 @@
   base is embedded in the body capsule; verify no dark end-disc/hole is
   visible from behind
 
+## 9. HUD labels & cute font (capability: hud-and-persistence)
+
+- [x] 9.1 Add text labels beside each HUD readout: "Score" and "Combo" beside
+  the numbers, "Lives" beside the yarn-ball icons, as sibling spans so the
+  dirty-checked `textContent` sync never wipes them (index.html, styles/hud.css)
+- [x] 9.2 Hide the combo label and value as one unit while the multiplier reads
+  ×1 (toggle `#combo-row` in src/ui.js)
+- [x] 9.3 Apply the title screen's rounded cute font stack to all HUD text via
+  a shared `--font-cute` CSS variable — no web-font download (styles/hud.css)
+- [x] 9.4 Verify: HUD renders labels in the cute font, combo row hides/shows
+  as a unit, lives label sits beside the yarn balls (npm run build clean;
+  visual check folds into task 7.1)
+
 ## Workflow follow-up
 
 - Run `openspec validate gameplay-updates --strict` and resolve any warnings before implementation begins.
@@ -84,6 +97,10 @@ Section 8 (cat appearance & idle polish) is implemented and builds clean
 (21 modules, `✓ built in 568ms`); its visual checks — rounded silhouette,
 seam coverage through a full gait cycle, eye domes, tail — ride along with
 the 7.1 play-through.
+
+Section 9 (HUD labels & cute font) is implemented; its visual checks —
+labels in the cute font, combo row hiding as a unit, lives label placement —
+ride along with the 7.1 play-through.
 
 ### Post-review refinements (applied after the first pass)
 

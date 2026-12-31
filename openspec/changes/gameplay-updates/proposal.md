@@ -40,6 +40,12 @@ juicier run.
   Screenshot feedback drove three follow-up fixes: haunch spheres over the
   hip joints, flattened eye domes, and a re-seated tail.
 
+- **Changed** HUD readout labels: the score and combo numbers and the
+  yarn-ball lives each get a text label beside them — "Score", "Combo",
+  "Lives" — so the HUD reads clearly at a glance, all set in a rounded
+  cute font shared with the title heading; the combo label hides together
+  with the ×1 multiplier.
+
 ## Capabilities
 
 ### New Capabilities
@@ -63,6 +69,10 @@ juicier run.
 - `title-screen`:
   - *Title screen on boot*: the instructions block documents the touch
     controls alongside the keyboard scheme.
+- `hud-and-persistence`:
+  - *HUD display*: each readout carries a text label beside its value
+    ("Score", "Combo", "Lives") in a rounded cute font stack; the combo
+    label hides together with its value at ×1.
 
 ### New Capabilities (added requirements on existing specs)
 
@@ -105,3 +115,7 @@ juicier run.
 - `src/entities/cat.js`: model rebuilt (capsule body, sphere skull, face
   details, cream socks); idle glance animation; haunch spheres, eye domes,
   and tail re-seating.
+- `index.html` + `src/ui.js` + `styles/hud.css`: HUD readout labels —
+  sibling label spans beside `#score` / `#combo` / `#lives`, `#combo-row`
+  hides as a unit at ×1, and a shared `--font-cute` CSS variable carries
+  the title heading's rounded font stack to the HUD.

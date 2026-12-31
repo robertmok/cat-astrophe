@@ -2,7 +2,8 @@
 //
 // Binds the static markup in index.html to live game state:
 //   - #score        running score
-//   - #combo        active multiplier, hidden while it reads ×1
+//   - #combo        active multiplier value
+//   - #combo-row    label + value row, hidden while the multiplier reads ×1
 //   - #lives        three .yarn-ball icons; spent lives get the .lost class
 //                   (grayscale dim, see styles/hud.css)
 //   - #report-card  the "Bad Kitty" modal, populated from ScoreSystem's
@@ -20,6 +21,7 @@
 export function createHud() {
   const scoreEl = document.getElementById('score');
   const comboEl = document.getElementById('combo');
+  const comboRowEl = document.getElementById('combo-row');
   const livesEl = document.getElementById('lives');
   const yarnBalls = Array.from(document.querySelectorAll('#lives .yarn-ball'));
 
@@ -50,8 +52,9 @@ export function createHud() {
 
     if (combo !== shownCombo) {
       comboEl.textContent = `\u00d7${combo}`; // ×N
-      // The combo readout only matters while a streak is live (task 6.1).
-      comboEl.classList.toggle('hidden', combo <= 1);
+      // Label and value hide together; the combo only matters while a
+      // streak is live (task 6.1).
+      comboRowEl.classList.toggle('hidden', combo <= 1);
       shownCombo = combo;
     }
 

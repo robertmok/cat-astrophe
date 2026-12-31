@@ -6,6 +6,13 @@
   box-sizing: border-box;
 }
 
+:root {
+  /* Rounded "cute" stack shared by the title heading and the HUD. System
+     fonts only — no web-font download (the game ships as static files). */
+  --font-cute: ui-rounded, 'Hiragino Maru Gothic ProN', 'Varela Round',
+    'Comfortaa', 'Trebuchet MS', 'Segoe UI', sans-serif;
+}
+
 html,
 body {
   margin: 0;
@@ -49,13 +56,30 @@ body {
   gap: 0.25rem;
 }
 
+/* Label sits beside its value: "Score 128", "Combo ×3". */
+.hud-stat {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+}
+
+.hud-label {
+  font-family: var(--font-cute);
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #ffe0c2; /* warm cream — readable over the kitchen scene */
+}
+
 #score {
+  font-family: var(--font-cute);
   font-size: 2rem;
   font-weight: 700;
   line-height: 1;
 }
 
 .hud-combo {
+  font-family: var(--font-cute);
   font-size: 1.25rem;
   font-weight: 600;
   color: #ffd166;
@@ -64,6 +88,7 @@ body {
 /* --- Yarn-ball lives --- */
 #lives {
   display: flex;
+  align-items: center;
   gap: 0.5rem;
 }
 
@@ -234,8 +259,7 @@ body {
 
 #title-screen h1 {
   margin: 0;
-  font-family: ui-rounded, 'Hiragino Maru Gothic ProN', 'Varela Round',
-    'Comfortaa', 'Trebuchet MS', 'Segoe UI', sans-serif;
+  font-family: var(--font-cute);
   font-size: 2.9rem;
   font-weight: 800;
   letter-spacing: 0.02em;
