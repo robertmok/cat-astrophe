@@ -207,17 +207,13 @@ encounter unavoidable.
 
 ### Requirement: Cat appearance and idle glance
 
-The cat SHALL be rendered as a rounded, well-formed quadruped — a capsule
-body, a spherical skull with a full face (muzzle, eyes, blush, whiskers,
-inner ears), and cream-colored socks on the paws — that reads cleanly from
-the trailing chase camera with no visible seams or artifacts. The eyes SHALL
-render as shallow domes set into the skull rather than protruding spheres.
-The hind-leg/body junction SHALL stay covered at every gait angle. The tail
-base SHALL be embedded in the body so no tail cross-section is visible from
-behind. When idle, the cat's head SHALL perform a slow glance that sweeps
-toward the camera in both directions on a non-repeating rhythm and returns
-smoothly to center, without conflicting with pose animations that reset head
-rotation.
+The cat SHALL be rendered as a rounded, well-formed quadruped — capsule body,
+spherical skull with a full face, cream socks — that reads cleanly from the
+trailing chase camera with no visible seams or artifacts, its eyes as shallow
+domes and its tail base embedded in the body. When idle, its head SHALL
+glance toward the camera in both directions on a slow, non-repeating rhythm,
+returning smoothly to center without conflicting with pose animations that
+reset head rotation.
 
 #### Scenario: Rounded silhouette from the chase camera
 
