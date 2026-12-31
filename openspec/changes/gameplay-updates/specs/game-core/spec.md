@@ -99,6 +99,40 @@ multiplier, reset by a hazard hit or a swing without hitting an item.
 - **THEN** their shapes are identifiable without zooming, at the increased
   visual scale
 
+### Requirement: Procedural kitchen context
+
+The scene SHALL include procedural kitchen context around the counter: side
+walls, tiled backsplashes, and overhead cabinets, with a visible gap between
+each side wall and the counter edges. The gap SHALL be floored with a finished
+tiled surface that scrolls with the kitchen segments. A spinning 3D ceiling
+fan SHALL be above the counter in front of the cat. Lighting SHALL use a warm
+directional light with shadows plus ambient light.
+
+#### Scenario: Kitchen set is visible at boot
+
+- **GIVEN** the dev server is running and the page is loaded
+- **WHEN** the run has started and the initial render completes
+- **THEN** the side walls, gap floor, backsplashes, cabinets, and ceiling fan
+  are visible
+- **AND** the ceiling fan is spinning
+
+#### Scenario: Wall-to-counter gap is visible
+
+- **GIVEN** the run has started
+- **WHEN** the player looks along the counter from the third-person camera
+- **THEN** a visible gap separates the wall from the left and right edges of
+  the counter
+- **AND** no counter geometry intersects the walls
+
+#### Scenario: Tiled floor fills the wall-to-counter gap
+
+- **GIVEN** the run has started
+- **WHEN** the player looks along either gap between a counter edge and its
+  side wall
+- **THEN** a checkered tile floor surface is visible filling the gap, with no
+  dark void showing through
+- **AND** the floor tiles scroll toward the camera with the kitchen segments
+
 ## ADDED Requirements
 
 ### Requirement: Max-charge multi-hit sweep

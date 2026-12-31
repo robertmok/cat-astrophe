@@ -191,6 +191,10 @@ export const CONFIG = {
       wall: 0xe8dcc8, // warm cream plaster
       cabinetDoor: 0x5f4632, // recessed door panels, darker than the cabinet body
       cabinetHandle: 0xc9a24b, // brass pull handles
+      // Checkered tile floor filling the wall gaps (gameplay-updates task 10.1)
+      floorTileA: 0xd98a63, // warm terracotta
+      floorTileB: 0xf4e6cf, // soft cream
+      floorGrout: 0xc9bda6, // warm greige grout lines
     },
     ambientLight: 0xfff2e0,
     sunLight: 0xfff0dd,

@@ -131,6 +131,98 @@ function createCounter() {
 }
 
 /**
+ * 256x256 canvas texture for the gap floor: a 2x2 checkered tile pattern
+ * (gameplay-updates task 10.1) — terracotta and cream tiles with grout lines,
+ * plus a light per-tile brightness jitter and faint specks so the floor reads
+ * as real ceramic instead of flat CG. The checker has period one cell per UV
+ * axis, so it wraps seamlessly at any repeat count.
+ */
+function createFloorTexture() {
+  const size = 256;
+  const cell = size / 2;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  const { floorTileA, floorTileB, floorGrout } = CONFIG.colors.kitchen;
+  const cssHex = (n) => `#${n.toString(16).padStart(6, '0')}`;
+
+  // Grout base showing through between the tiles.
+  ctx.fillStyle = cssHex(floorGrout);
+  ctx.fillRect(0, 0, size, size);
+
+  const tileColors = [cssHex(floorTileA), cssHex(floorTileB)];
+  const inset = 5; // grout line half-width in px
+  for (let row = 0; row < 2; row += 1) {
+    for (let col = 0; col < 2; col += 1) {
+      // Checker alternation; phase is consistent across canvas wraps.
+      ctx.fillStyle = tileColors[(row + col) % 2];
+      ctx.fillRect(
+        col * cell + inset,
+        row * cell + inset,
+        cell - inset * 2,
+        cell - inset * 2,
+      );
+      // Slight per-tile lightening so adjacent tiles don't read as one blob.
+      ctx.fillStyle = `rgba(255, 255, 255, ${(0.03 + Math.random() * 0.06).toFixed(3)})`;
+      ctx.fillRect(
+        col * cell + inset,
+        row * cell + inset,
+        cell - inset * 2,
+        cell - inset * 2,
+      );
+    }
+  }
+
+  // Faint warm specks over everything for ceramic grain.
+  for (let i = 0; i < 900; i += 1) {
+    ctx.fillStyle = `rgba(120, 90, 60, ${(0.03 + Math.random() * 0.05).toFixed(3)})`;
+    ctx.fillRect(Math.random() * size, Math.random() * size, 1.5, 1.5);
+  }
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  return texture;
+}
+
+/**
+ * Checkered tile floor for the gaps between each counter edge and its side
+ * wall (gameplay-updates task 10.1). Before this the gaps were open air: the
+ * dark scene background showed through and read as black voids beside the
+ * counter. One slab per segment spans the full corridor width (the side
+ * walls' outer faces) with its top just below the cabinet-base bottom (-2.5)
+ * so the two are never coplanar — no z-fighting where they overlap.
+ */
+function createFloor() {
+  const { halfWidth } = CONFIG.counter;
+  const { wallGap, wallThickness } = CONFIG.kitchen;
+  const length = CONFIG.scroll.segmentLength;
+  const group = new THREE.Group();
+  group.name = 'floor';
+
+  const width = (halfWidth + wallGap + wallThickness) * 2; // full corridor width
+  const thickness = 0.3;
+  const topY = -2.55; // 0.05 below the cabinet-base bottom: clean, no z-fight
+
+  const texture = createFloorTexture();
+  // Each canvas covers a 2x2 world-unit patch (two checker cells per axis).
+  // The z repeat is a whole number of cells per segment (segmentLength is a
+  // multiple of 2), so recycled segments butt up with tiles in alignment.
+  texture.repeat.set(width / 2, length / 2);
+
+  const floor = new THREE.Mesh(
+    new THREE.BoxGeometry(width, thickness, length),
+    new THREE.MeshStandardMaterial({ map: texture, roughness: 0.6 }),
+  );
+  floor.position.y = topY - thickness / 2;
+  floor.receiveShadow = true;
+  group.add(floor);
+
+  return group;
+}
+
+/**
  * Side walls (game-improvements task 2.2): one box per side spanning the full
  * segment length, from below the counter base up to the ceiling. The inner
  * face sits at ±(halfWidth + wallGap), leaving visible air between each wall
@@ -360,6 +452,7 @@ export function createKitchen(scene) {
   const template = new THREE.Group();
   template.name = 'segmentTemplate';
   template.add(createCounter());
+  template.add(createFloor());
   template.add(createWalls());
   template.add(createCabinets());
 

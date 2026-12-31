@@ -79,6 +79,17 @@
   as a unit, lives label sits beside the yarn balls (npm run build clean;
   visual check folds into task 7.1)
 
+## 10. Tiled floor in the wall gaps (capability: game-core)
+
+- [x] 10.1 Fill the gap between each counter edge and its side wall with a
+  finished floor: new `createFloor()` builder in `src/scene/kitchen.js` adds
+  one checkered tile slab per segment spanning the full corridor width, top
+  0.05 below the cabinet-base bottom (no z-fighting), with a procedural
+  terracotta/cream checker canvas texture (new `CONFIG.colors.kitchen.floor*`
+  tunables) repeated once per world unit — integer repeats along z so
+  recycled segments tile seamlessly; verify the dark void is gone from both
+  gaps and the tiles scroll with the kitchen — visual check folds into 7.1
+
 ## Workflow follow-up
 
 - Run `openspec validate gameplay-updates --strict` and resolve any warnings before implementation begins.
@@ -125,6 +136,11 @@ the 7.1 play-through.
 Section 9 (HUD labels & cute font) is implemented; its visual checks —
 labels in the cute font, combo row hiding as a unit, lives label placement —
 ride along with the 7.1 play-through.
+
+Section 10 (tiled floor in the wall gaps) is implemented in
+src/scene/kitchen.js with its palette tunables in src/config.js; its visual
+checks — no dark void in either gap, tiles aligned across recycled segments,
+floor scrolling with the kitchen — ride along with the 7.1 play-through.
 
 ### Post-review refinements (applied after the first pass)
 
