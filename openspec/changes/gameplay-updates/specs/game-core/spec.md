@@ -29,10 +29,11 @@ continuously (endless runner) while the world scrolls toward the player.
 
 Holding Spacebar or the on-screen swipe button SHALL charge the paw swipe,
 visualized by a glowing charge ring around the cat. Releasing SHALL trigger a
-paw swing that strikes scoring items within the paw's reach. The swipe SHALL
-use an enlarged hitbox: items within reach and lateral tolerance are struck
-even if outside the visual reach cone. Charge state SHALL reset after each
-swing, and a brief cooldown SHALL precede re-charging.
+paw swing that strikes scoring items within the paw's reach, and the reach SHALL
+stay live briefly after the strike animation ends. The hitbox SHALL be enlarged:
+items within reach and lateral tolerance are struck even outside the visual cone.
+Charge SHALL reset after each swing, and a brief cooldown SHALL precede
+re-charging.
 
 #### Scenario: Charge then release
 
@@ -54,6 +55,23 @@ swing, and a brief cooldown SHALL precede re-charging.
   reach cone
 - **WHEN** the swipe is performed
 - **THEN** the item is still struck and knocked away
+
+#### Scenario: Reach stays live past the strike animation
+
+- **GIVEN** the player has released the swipe button
+- **WHEN** a scoring item scrolls into the paw's reach during the brief window
+  after the strike animation has finished
+- **THEN** the item is still struck
+- **AND** a swing that connected to nothing resets the combo only once that
+  window has closed, so a late arrival still saves the streak
+
+#### Scenario: A brief tap still swipes
+
+- **GIVEN** the player taps the swipe button for no more than a frame
+- **WHEN** it is released
+- **THEN** the paw winds back by a fixed minimum and swings, rather than barely
+  moving
+- **AND** the tap is a single-target swipe, not a max-charge sweep
 
 ### Requirement: Scoring items and combos
 

@@ -176,6 +176,25 @@ play-through.
 
 ### Post-review refinements (applied after the first pass)
 
+- **4.1 (snappier, more forgiving tap)** — the reach cone no longer dies with the
+  strike animation. `CONFIG.paw.hitWindow` (0.24 s) is a dedicated timer that
+  outlives `Game.js`'s `SWING_TIME` (now 0.09 s), so a swipe is judged against
+  item positions over a forgiving window instead of the one or two frames the paw
+  is visibly moving. Two bookkeeping outcomes that need the *final* strike tally
+  moved with it into a new `settleSwing()`, called when the cone closes: the
+  multi-hit sweep bonus (4.7) and the whiff combo reset (3.4). `releaseSwing`
+  settles an outgoing swing before taking over, since a press is not blocked
+  during the tail; the hazard-hit and restart cancels drop the window with the
+  swing. `HIT_WINDOW` is clamped to at least `SWING_TIME` so the swing-end branch
+  can still read `maxSweep` to choose its cooldown. Alongside it: a tap now winds
+  the paw back to `TAP_PULLBACK_MIN` (0.4 rad) instead of ~0, so a quick tap
+  reads as a swipe rather than a non-event; `cooldown` 0.35 → 0.18 and
+  `RECOVERY_RATE` 10 → 16 cut the dead time between swipes (a longer cooldown
+  made rapid tapping feel like the game was eating presses, since `beginCharge`
+  refuses a press outright while it is live); and `reach` 2.5 → 2.9 with
+  `hitboxScale` 1.4 → 1.75 (~79° half-angle, still clamped under a right angle)
+  widens the cone so an item a lane off gets caught.
+
 - **4.2** — an ordinary swipe is now strictly single-target: `hitTestCone` picks
   the one item sitting most squarely in the cone (ties broken by proximity) and
   `hitTest` refuses a second strike for the rest of that swing. Two items side

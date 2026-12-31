@@ -78,16 +78,29 @@ export const CONFIG = {
   // --- Chargeable paw swipe (task 2.x) ---
   paw: {
     chargeTime: 1.0, // seconds of holding Space for a full charge
-    cooldown: 0.35, // seconds after a swing before re-charging
-    reach: 2.5, // swipe reach in front of the cat
+    // Dead time between the strike animation ending and the paw being
+    // chargeable again. Deliberately short: a longer gap makes quick tapping
+    // feel like the game is eating presses, because `beginCharge` refuses a
+    // press outright while the cooldown is live.
+    cooldown: 0.18,
+    reach: 2.9, // swipe reach in front of the cat
     reachAngle: Math.PI / 4, // half-angle of the reach cone
     impulse: 6.0, // lateral velocity imparted to a struck item (task 2.5)
     pop: 4.0, // upward velocity imparted to a struck item (task 2.5)
     spin: 12.0, // angular velocity imparted to a struck item, rad/s (task 2.5)
+    // hitWindow: seconds after release the reach cone stays live for the hit
+    // test. It deliberately outlives the strike animation (Game.js SWING_TIME)
+    // so a swipe is judged against item positions over a forgiving window
+    // instead of a single frame — the paw holds its follow-through pose while
+    // the cone is still hunting, and the swing's bookkeeping (multi-hit bonus,
+    // whiff combo reset) settles when the window closes.
+    hitWindow: 0.24,
     // --- Enlarged hitbox + max-charge sweep (gameplay-updates task 4.x) ---
     // hitboxScale multiplies the reach cone's lateral tolerance so near-miss
     // items sitting at the visual cone edge are still struck by every swipe.
-    hitboxScale: 1.4,
+    // 1.75 opens the cone to ~79° of half-angle, which is what lets an item
+    // one lane off get caught; Game.js still clamps it under a right angle.
+    hitboxScale: 1.75,
     // maxCharge: normalized charge value (0..1, see updatePaw) at which a
     // swipe counts as maxed. Releasing at or above it performs the multi-hit
     // sweep instead of the single-target cone swipe. With chargeTime 1.0 a

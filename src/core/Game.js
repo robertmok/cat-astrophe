@@ -152,11 +152,23 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
     maxCharge,
     maxChargeCooldown,
     chargeLockCap,
+    hitWindow,
   } = CONFIG.paw;
   const PULLBACK_MAX = 0.9;  // radians the paw lifts back over the shoulder at full charge
   const STRIKE_ANGLE = -0.6; // radians past rest where the forward sweep ends
-  const SWING_TIME = 0.12;   // seconds the strike itself takes
-  const RECOVERY_RATE = 10;  // exponential rate the paw eases back to its rest pose
+  const SWING_TIME = 0.09;   // seconds the strike itself takes
+  const RECOVERY_RATE = 16;  // exponential rate the paw eases back to its rest pose
+  // A tap is held for a frame or two, so a bare `charge * PULLBACK_MAX` pullback
+  // is ~0 and the swipe reads as the paw barely moving at all. This floor gives
+  // every tap — however brief — the same visible wind-up, which is what makes
+  // quick swipes feel deliberate rather than glitchy. A full charge already
+  // clears the floor, so maxed sweeps are untouched.
+  const TAP_PULLBACK_MIN = 0.4;
+  // The reach cone has to close *after* the strike animation ends. The swing-end
+  // branch in `updatePaw` reads `paw.maxSweep` to pick its cooldown, and
+  // `settleSwing` clears that flag — so a configured window shorter than the
+  // animation would wipe it out before the read. The longer of the two wins.
+  const HIT_WINDOW = Math.max(hitWindow, SWING_TIME + 1e-3);
   // The cone is enlarged by hitboxScale (gameplay-updates task 4.1) so items
   // sitting on the visual edge of the swipe get struck too. Clamped just under
   // a right angle so the reach stays strictly forward — a flat 90° cone would
@@ -178,9 +190,10 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
     swingFrom: 0,   // pullback angle at the moment of release
     maxSweep: false, // this swing is a max-charge multi-hit sweep (gameplay-updates task 4.2)
     sweepHits: 0,   // strikes landed by this swing; gates the multi-hit bonus (task 4.7)
-    sweepPoints: 0, // points those strikes earned, settled as the bonus at swing end
+    sweepPoints: 0, // points those strikes earned, settled as the bonus when the cone closes
     cooldown: 0,
     maxCooldown: 0, // dedicated max-charge cooldown; caps the charge below maxed (gameplay-updates task 4.4)
+    hitT: 0,        // seconds of reach-cone life left (CONFIG.paw.hitWindow)
     connected: false, // did this swing strike anything? (drives the whiff combo reset)
   };
 
@@ -197,16 +210,28 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
 
   function releaseSwing() {
     if (!paw.charging) return;
+    // Close out any swing whose reach cone is still open before this one takes
+    // over. CONFIG.paw.hitWindow outlives the strike animation, and a new press
+    // is not blocked during that tail (the standard cooldown only starts at the
+    // end of the swing), so without this the outgoing swing's bonus and whiff
+    // would be silently dropped when its counters get reset below.
+    if (paw.hitT > 0) {
+      paw.hitT = 0;
+      settleSwing();
+    }
     paw.charging = false;
     paw.swinging = true;
     paw.swingT = 0;
-    paw.swingFrom = paw.charge * PULLBACK_MAX; // release from however far the charge got
+    // However briefly it was held, a tap still winds the paw back far enough to
+    // read as a swipe (see TAP_PULLBACK_MIN).
+    paw.swingFrom = Math.max(paw.charge * PULLBACK_MAX, TAP_PULLBACK_MIN);
     // Maxed release upgrades the swipe to a multi-hit sweep
     // (gameplay-updates task 4.2).
     paw.maxSweep = paw.charge >= maxCharge;
     paw.connected = false;
     paw.sweepHits = 0; // fresh per-swing tally for the multi-hit bonus (task 4.7)
     paw.sweepPoints = 0;
+    paw.hitT = HIT_WINDOW; // the cone hunts for a target for this long
 
     // Play the matching body animation. The pose lives on cat.js's `rig`,
     // which the paw controller never touches — only `pawPivot.rotation.x` is
@@ -232,9 +257,36 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
     return lastSwipeDir;
   }
 
+  // End-of-swing bookkeeping, run once the reach cone closes. Both outcomes need
+  // the *final* strike tally, which is only final once nothing more can be hit:
+  // a sweep that struck two or more items pays a bonus on the points it earned
+  // (gameplay-updates task 4.7; a single-item sweep pays none), and a swing that
+  // never connected resets the combo (task 3.4).
+  function settleSwing() {
+    if (paw.maxSweep && paw.sweepHits >= 2) {
+      const bonus = scoreSystem.awardSweepBonus(paw.sweepPoints);
+      onSweepBonus?.(bonus); // HUD popup flash (gameplay-updates task 4.8)
+    }
+    if (!paw.connected) scoreSystem.resetCombo(); // whiff: swing hit nothing, combo resets (task 3.4)
+    paw.maxSweep = false;
+  }
+
   function updatePaw(dt) {
     if (paw.cooldown > 0) paw.cooldown -= dt;
     if (paw.maxCooldown > 0) paw.maxCooldown -= dt;
+
+    // The reach cone outlives the strike animation (CONFIG.paw.hitWindow), so a
+    // swipe is judged against item positions over a forgiving window rather than
+    // the one or two frames the paw is visibly moving. While it is open the cone
+    // keeps sweeping the item list, so an item that scrolls in just after the
+    // release still gets struck.
+    if (paw.hitT > 0) {
+      paw.hitT -= dt;
+      if (paw.hitT <= 0) {
+        paw.hitT = 0;
+        settleSwing();
+      }
+    }
 
     if (paw.charging) {
       // While the max-charge cooldown is live the bar climbs but stops short of
@@ -255,21 +307,16 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
       cat.pawPivot.rotation.x = MathUtils.lerp(paw.swingFrom, STRIKE_ANGLE, eased);
       if (t >= 1) {
         paw.swinging = false;
-        // A sweep that struck two or more items pays a bonus on the points it
-        // earned (gameplay-updates task 4.7); a single-item sweep pays none.
-        // Strikes only land while the cone is active, so the tally is final.
-        if (paw.maxSweep && paw.sweepHits >= 2) {
-          const bonus = scoreSystem.awardSweepBonus(paw.sweepPoints);
-          onSweepBonus?.(bonus); // HUD popup flash (gameplay-updates task 4.8)
-        }
         // A maxed sweep pays the longer dedicated cooldown
         // (gameplay-updates task 4.4);
         // an ordinary swipe still only pays the short standard one.
         if (paw.maxSweep) paw.maxCooldown = maxChargeCooldown;
         else paw.cooldown = pawCooldown;
-        paw.maxSweep = false;
         paw.charge = 0; // charge reset (task 2.3)
-        if (!paw.connected) scoreSystem.resetCombo(); // whiff: swing hit nothing, combo resets (task 3.4)
+        // The multi-hit bonus and the whiff combo reset are settled by
+        // `settleSwing` when the reach cone closes, not here: the strike
+        // animation ends before the cone does, and striking more items during
+        // that tail still counts.
       }
     } else {
       // Recovery: ease the paw back toward its rest pose
@@ -281,7 +328,10 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
   // The cat faces -z; the cone opens in front of the cat from the group origin.
   function getSwingCone() {
     return {
-      active: paw.swinging && paw.swingT <= SWING_TIME,
+      // Lives on the hit-window timer, not the strike animation: see
+      // CONFIG.paw.hitWindow. `paw.hitT > 0` is also what keeps a swing's
+      // bookkeeping from settling early.
+      active: paw.hitT > 0,
       sweep: paw.maxSweep,
       origin: cat.group.position,
       direction: { x: 0, y: 0, z: -1 },
@@ -466,9 +516,13 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
       scoreSystem.resetCombo(); // combo resets on hit (task 4.3)
 
       // Cancel any in-flight swing: no whiff penalty, the hit already cost a life.
+      // The hit window goes with it — an unsettled cone would otherwise still
+      // strike items during the tumble and pay a bonus for it.
       paw.charging = false;
       paw.swinging = false;
       paw.charge = 0;
+      paw.hitT = 0;
+      paw.maxSweep = false;
       // Zeroing `charge` alone would strand the paw: `updatePaw` is gated to the
       // `playing` state, so nothing runs to unwind `rotation.x` while the spiral
       // owns the cat, and the strike paw would stay cocked mid-pullback for the
@@ -536,6 +590,7 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
     paw.swinging = false;
     paw.charge = 0;
     paw.maxSweep = false;
+    paw.hitT = 0;
     paw.cooldown = 0;
     paw.maxCooldown = 0;
     paw.connected = false;
