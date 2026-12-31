@@ -32,13 +32,29 @@ const MUG_RES = {
 const GLASS_RES = {
   glass: new THREE.MeshStandardMaterial({
     color: CONFIG.colors.items.wineGlass,
-    roughness: 0.15,
+    roughness: 0.05,
     metalness: 0.1,
     transparent: true,
-    opacity: 0.85,
+    opacity: 0.5,
+    // DoubleSide so the bowl's far wall shows through the near one, and
+    // depthWrite off so the overlapping transparent parts (foot, stem, cup,
+    // rim) blend instead of punching see-through holes in each other.
+    side: THREE.DoubleSide,
+    depthWrite: false,
   }),
-  stem: new THREE.CylinderGeometry(0.035, 0.035, 0.5, 8),
+  wine: new THREE.MeshStandardMaterial({
+    color: CONFIG.colors.items.wine,
+    roughness: 0.2,
+  }),
+  foot: new THREE.CylinderGeometry(0.17, 0.19, 0.035, 16),
+  // Stem reaches y = 0.5875 — where the bowl's taper (radius grows 0.4 per
+  // unit of height) equals the stem radius — so the silhouette flares
+  // seamlessly from stem into bowl instead of meeting at a point seam
+  // (task 14.2).
+  stem: new THREE.CylinderGeometry(0.035, 0.035, 0.5875, 8),
   cup: new THREE.ConeGeometry(0.2, 0.5, 16),
+  rim: new THREE.TorusGeometry(0.2, 0.014, 8, 24),
+  wineBody: new THREE.ConeGeometry(0.14, 0.4, 16),
 };
 
 const PLATE_RES = {
@@ -110,22 +126,47 @@ export function createMug() {
   return finishItem(group, 'mug');
 }
 
-/** Wine glass: cylinder stem + cone cup (tip down), purple glass. */
+/** Wine glass: footed base + stem + cone bowl with a rim lip and wine
+ * inside, purple glass (gameplay-updates task 14.1) — primitives only. */
 export function createWineGlass() {
   const group = new THREE.Group();
   group.name = 'wineGlass';
 
-  // Stem: thin cylinder standing on the counter (shared resources, task 7.2).
+  // Foot: shallow wide disc resting on the counter (shared resources, task
+  // 7.2), so the glass reads as a stemmed glass, not a cone on a stick.
+  const foot = new THREE.Mesh(GLASS_RES.foot, GLASS_RES.glass);
+  foot.position.y = 0.0175; // half the 0.035 height: bottom face flush
+  group.add(foot);
+
+  // Stem: thin cylinder rising from the foot into the bowl. Its top (y =
+  // 0.5875) sits exactly where the bowl's taper matches the stem radius, so
+  // there is no gap or notch at the joint — the overlap below that height
+  // just blends denser, reading as a thicker glass joint (task 14.2).
   const stem = new THREE.Mesh(GLASS_RES.stem, GLASS_RES.glass);
-  stem.position.y = 0.25;
+  stem.position.y = 0.29375; // half the 0.5875 height: bottom face flush
   group.add(stem);
 
-  // Cup: cone flipped tip-down so its point meets the stem top (y = 0.5),
-  // rim opening up at y = 1.0.
+  // Cup: cone flipped tip-down; its point (y = 0.5) nests inside the
+  // extended stem so the joint has no seam, rim opening up at y = 1.0.
   const cup = new THREE.Mesh(GLASS_RES.cup, GLASS_RES.glass);
   cup.rotation.x = Math.PI;
   cup.position.y = 0.75;
   group.add(cup);
+
+  // Rim: torus lip around the cone's open top edge so the silhouette
+  // finishes with a rolled rim instead of a bare cone edge.
+  const rim = new THREE.Mesh(GLASS_RES.rim, GLASS_RES.glass);
+  rim.rotation.x = Math.PI / 2; // lie flat, ring opening up
+  rim.position.y = 1.0;
+  group.add(rim);
+
+  // Wine: opaque cone nested inside the bowl on the same taper (slightly
+  // narrower, so the surfaces never coincide), tip near the bowl point and
+  // its up-facing base cap reading as the wine surface below the rim.
+  const wine = new THREE.Mesh(GLASS_RES.wineBody, GLASS_RES.wine);
+  wine.rotation.x = Math.PI;
+  wine.position.y = 0.72;
+  group.add(wine);
 
   return finishItem(group, 'wineGlass');
 }

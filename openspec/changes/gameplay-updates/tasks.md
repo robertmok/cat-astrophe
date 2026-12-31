@@ -157,6 +157,25 @@
   charge time; verify a deliberate hold maxes in ~0.6 s and taps still read as
   taps — runtime check folds into 7.1
 
+## 14. Wine glass visual polish (capability: game-core)
+
+- [x] 14.1 Rebuild the wine glass in `src/entities/items.js` so it reads as
+  a proper stemmed glass instead of a bare cone on a stick: add a footed
+  base disc, a torus rim lip on the bowl's open edge, and an opaque wine
+  cone nested inside the bowl on the same taper (new
+  `CONFIG.colors.items.wine` tunable); make the glass material more
+  glass-like (lower opacity, `DoubleSide`, `depthWrite: false` so the
+  overlapping transparent parts blend instead of punching holes). Still
+  primitives-only and shared-resource pooled; hitbox, scoring, and the
+  in-range marker are untouched; verify the glass reads as a stemmed glass
+  at spawn scale — visual check folds into 7.1
+- [x] 14.2 Fix the seam between the stem and the bowl: the cone tip met the
+  stem's flat top at a single point, leaving a visible notch. Extend the
+  shared stem geometry to y = 0.5875 — the height where the bowl's taper
+  (radius grows 0.4 per unit) equals the stem radius (0.035) — so the
+  silhouette flares continuously from stem into bowl and the joint region
+  blends denser, reading as thicker glass. Visual check folds into 7.1
+
 ## Workflow follow-up
 
 - Run `openspec validate gameplay-updates --strict` and resolve any warnings before implementation begins.
@@ -238,6 +257,15 @@ cooldown pips are untouched — they read `maxCooldown` independently of the
 anyway (it needs `charge >= 1.0`). Its play-feel checks — a quick tap shows no
 ring but still swipes, a deliberate hold shows the ring within ~120 ms and
 maxes in ~0.6 s — ride along with the 7.1 play-through.
+
+Section 14 (wine glass visual polish) is implemented: footed base, torus
+rim lip, and the nested wine cone in src/entities/items.js plus the new
+`CONFIG.colors.items.wine` tunable; the glass material is now DoubleSide
+with depthWrite off so the transparent parts blend cleanly. `npm run
+build` passes. Its visual check — the glass reads as a stemmed glass at
+spawn distance — rides along with the 7.1 play-through. The 14.2 seam fix
+extends the stem to y = 0.5875 so it flares into the bowl with no notch at
+the joint.
 
 ### Post-review refinements (applied after the first pass)
 

@@ -240,6 +240,7 @@ export const CONFIG = {
     items: {
       mug: 0xcf4a4a, // warm red ceramic
       wineGlass: 0x8f5bbd, // purple glass
+      wine: 0x8e1f47, // deep wine red poured in the glass (task 14.1)
       plate: 0x6fa8dc, // soft blue
     },
     hazards: {

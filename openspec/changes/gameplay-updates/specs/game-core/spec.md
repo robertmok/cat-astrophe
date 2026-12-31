@@ -89,7 +89,9 @@ precede re-charging.
 ### Requirement: Scoring items and combos
 
 Mugs, wine glasses, and plates SHALL spawn ahead of the player and approach as
-the world scrolls. Each spawn event SHALL place a pattern of one to three
+the world scrolls. Wine glasses SHALL render as stemmed glasses — a footed
+base, a stem, a tapered bowl with a rim lip, and wine inside — built from
+primitives only. Each spawn event SHALL place a pattern of one to three
 items across distinct lanes. Items SHALL render at a clearly larger scale so
 they are readable from spawn distance, with per-type overrides where a larger
 scale would hide the in-range marker beneath a flat, wide item. Items SHALL be
@@ -116,6 +118,13 @@ without hitting an item.
 - **GIVEN** a scoring item reaches the far end of the play area behind the cat
 - **WHEN** it exits the play area
 - **THEN** it is removed from the scene without affecting score or lives
+
+#### Scenario: Wine glass reads as a stemmed glass
+
+- **GIVEN** the game is running
+- **WHEN** a wine glass is on the counter at its rendered visual scale
+- **THEN** it shows a footed base, a stem, and a bowl with a rim lip
+- **AND** wine is visible inside the bowl
 
 #### Scenario: Spawn events place lane patterns
 
