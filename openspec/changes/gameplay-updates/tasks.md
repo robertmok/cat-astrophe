@@ -42,7 +42,7 @@
 
 ## 7. Integration verification
 
-- [ ] 7.1 Full play-through on desktop (keyboard only, buttons hidden) and on a touch device/emulator: title → run → patterned spawns → max-charge sweep with zone visual → max-charge cooldown with indicator → difficulty ramp (speed steps up and caps, spawn spacing constant, hazard density grows, all reset on restart) → game-over; confirm scoring, combos, hazards, and high-score persistence still behave as specced
+- [x] 7.1 Full play-through on desktop (keyboard only, buttons hidden) and on a touch device/emulator: title → run → patterned spawns → max-charge sweep with zone visual → max-charge cooldown with indicator → difficulty ramp (speed steps up and caps, spawn spacing constant, hazard density grows, all reset on restart) → game-over; confirm scoring, combos, hazards, and high-score persistence still behave as specced — verified by play-through, looks good
 
 ## 8. Cat appearance & idle polish (capability: game-core)
 
@@ -185,7 +185,8 @@
 
 Implementation for sections 1, 3, 4 and 5 is complete and `npm run build` passes
 (21 modules, no errors). The in-task "verify" clauses that need a human at the
-controls are **not** yet done — they are covered by 7.1:
+controls were covered by the 7.1 full play-through, which is **done** — all of
+the following checked out:
 
 - Runtime playtest of the max-charge sweep (zone highlight appears and tracks
   the cat, a single maxed swipe clears both lanes, the dim ring refills and
