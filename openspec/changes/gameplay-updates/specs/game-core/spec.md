@@ -32,8 +32,11 @@ visualized by a glowing charge ring around the cat. Releasing SHALL trigger a
 paw swing that strikes scoring items within the paw's reach, and the reach SHALL
 stay live briefly after the strike animation ends. The hitbox SHALL be enlarged:
 items within reach and lateral tolerance are struck even outside the visual cone.
-Charge SHALL reset after each swing, and a brief cooldown SHALL precede
-re-charging.
+The reach SHALL include a grace band just behind the cat: a scoring item that
+has slipped just past the paw's origin SHALL still be struck while it remains
+inside the band, extending the hittable window backward without widening the
+forward cone. Charge SHALL reset after each swing, and a brief cooldown SHALL
+precede re-charging.
 
 #### Scenario: Charge then release
 
@@ -72,6 +75,13 @@ re-charging.
 - **THEN** the paw winds back by a fixed minimum and swings, rather than barely
   moving
 - **AND** the tap is a single-target swipe, not a max-charge sweep
+
+#### Scenario: Grace band catches a just-missed item
+
+- **GIVEN** a scoring item has scrolled just behind the cat
+- **WHEN** the swipe is performed while the item remains inside the grace band
+- **THEN** the item is still struck and knocked away
+- **AND** an item beyond the band's depth or width is not struck
 
 ### Requirement: Scoring items and combos
 
@@ -422,3 +432,38 @@ SHALL start back at the base chance.
 - **GIVEN** a run ended with hazard density grown above the base
 - **WHEN** the player starts a new run
 - **THEN** the hazard spawn chance is back at its base value
+
+### Requirement: In-range hit marker
+
+While the game is running, the single scoring item a normal swipe would strike —
+the best-ranked candidate inside the paw's hittable band (the forward reach cone
+or the grace band behind the cat) — SHALL be marked with a visible in-range
+indicator on the counter beneath it, so the player can see exactly when a swipe
+would land. The indicator SHALL be driven by the same target ranking the hit
+test runs (never a second approximation of it), SHALL show at most one marker at
+a time, SHALL follow the item as it moves, and SHALL clear when the item is no
+longer the preferred target, is struck, or despawns.
+
+#### Scenario: Glow appears when an item becomes hittable
+
+- **GIVEN** a scoring item is approaching the cat
+- **WHEN** it becomes the item a normal swipe would strike
+- **THEN** a visible in-range marker appears beneath it on the counter
+
+#### Scenario: Only the preferred target is marked
+
+- **GIVEN** two scoring items are inside the hittable band at once
+- **WHEN** the marker is drawn
+- **THEN** only the item the normal swipe would strike is marked, and the other stays unmarked
+
+#### Scenario: Glow tracks the item through the band
+
+- **GIVEN** a scoring item is marked in range
+- **WHEN** the item scrolls with the counter
+- **THEN** the marker follows the item's position
+
+#### Scenario: Glow clears when the item is no longer hittable
+
+- **GIVEN** a scoring item is marked in range
+- **WHEN** the item is struck, stops being the preferred target, or despawns
+- **THEN** the marker fades away rather than persisting on the counter

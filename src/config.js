@@ -119,6 +119,19 @@ export const CONFIG = {
     // ceiling is an ordinary single-target swipe. The ceiling lifts the moment
     // the cooldown expires, so a hold spanning the expiry still tops out.
     chargeLockCap: 0.8,
+    // --- Grace band behind the cat (gameplay-updates task 12.x) ---
+    // The reach cone only opens forward, so an item is hittable for just as
+    // long as it takes to cross `reach` — about 0.39 s at base speed 7.5,
+    // about 0.15 s at the 19.5 cap. This shallow band behind the group origin
+    // extends the hittable window backward: an item that has just slipped past
+    // still counts until it leaves the band. `graceReach` is the depth behind
+    // the cat; `graceHalfWidth` keeps the band narrow laterally so it reads as
+    // "just missed" rather than "the whole counter behind me" (a touch wider
+    // than half a lane, so items at the lane edge still count). Both the hit
+    // tests and the in-range marker read these through the one cone
+    // descriptor, so the glow can never promise a hit the swipe wouldn't land.
+    graceReach: 1.2,
+    graceHalfWidth: 1.2,
   },
 
   // --- Camera (task 1.2) ---

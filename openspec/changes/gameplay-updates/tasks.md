@@ -111,6 +111,34 @@
   - Restart resets the score, so all three drop back to base with no extra
     wiring; runtime play-feel checks ride along with 7.1.
 
+## 12. Grace band & in-range hit marker (capability: game-core)
+
+- [x] 12.1 Extend the paw's hittable band behind the cat: new `graceReach`
+  (1.2 u) and `graceHalfWidth` (1.2 u) tunables in `CONFIG.paw`, carried on
+  the `getSwingCone()` descriptor in `src/core/Game.js`. A new shared
+  `inSwingBand()` predicate — forward reach cone **or** the shallow strip
+  behind the group origin — is the single source of truth for band
+  membership: `hitTestCone` ranks its candidates through it (grace candidates
+  carry `facing: -1` so they lose to anything inside the forward cone,
+  preserving the single-target "most centred wins" rule), `hitTestSweep`
+  borrows the same strip for its depth check, and every hit still routes
+  through `strike()`, so combo, bookkeeping, and hazard exclusion are
+  untouched. The backward band is a z-extent concern, not a cone-angle
+  widening — `CONE_ANGLE_MAX` still keeps the forward cone strictly ahead;
+  verify a swipe performed as an item slips behind the cat still strikes it
+  while it sits in the band, and that an item well behind does not — runtime
+  check folds into 7.1
+- [x] 12.2 Add the in-range hit marker: new `src/scene/inRangeIndicator.js`
+  renders a soft ring glow flat on the counter under every item inside the
+  band, fed each frame by the same `inSwingBand` membership set the hit tests
+  use (`bandItems` in `update()`), so the glow can never promise a hit the
+  swipe wouldn't land. Markers are pooled and keyed by item identity, chase
+  the item's scrolling position, and fade in/out on entry/exit; canvas-texture
+  ring with the plum border baked in (chargeIndicator.js conventions), normal
+  blending so it reads against the pale counter; verify the glow appears as an
+  item enters the band and clears when it is struck, leaves, or despawns —
+  runtime check folds into 7.1
+
 ## Workflow follow-up
 
 - Run `openspec validate gameplay-updates --strict` and resolve any warnings before implementation begins.
@@ -174,6 +202,14 @@ play-feel checks — speed stepping and cap, constant spawn spacing, growing
 hazard density, and the reset-on-restart behaviour — ride along with the 7.1
 play-through.
 
+Section 12 (grace band & in-range hit marker) is implemented: `CONFIG.paw`
+grace tunables, the shared `inSwingBand()` band test in src/core/Game.js (the
+cone ranking, the sweep depth rule, and the marker's target pick all read it),
+and src/scene/inRangeIndicator.js; `npm run build` passes. Its play-feel
+checks — the glow appearing exactly when a swipe would land, the backward band
+catching a just-missed item at base speed and at the speed cap, and the
+combo/whiff semantics staying untouched — ride along with the 7.1 play-through.
+
 ### Post-review refinements (applied after the first pass)
 
 - **4.1 (snappier, more forgiving tap)** — the reach cone no longer dies with the
@@ -226,3 +262,15 @@ play-through.
   their canvas texture. Baking it there rather than adding outline geometry costs
   nothing per frame and survives tinting, since multiplying a dark outline by the
   material colour keeps it dark.
+
+- **12.2 (single-target ring)** — the in-range marker now rings exactly the one
+  item a normal swipe would strike, not every item sitting in the band. The cone
+  ranking moved out of `hitTestCone` into `pickConeTarget(items, cone)`, and
+  `update()` feeds `bandItems` with only that winner, so with the cat in the
+  middle lane a side-lane sibling never glows, and the side-lane cat rings its
+  own lane's best candidate. `hitTestCone` is a thin wrapper over
+  `pickConeTarget` + `strike()`, so the marker and the hit test can never
+  disagree; grace candidates still carry `facing: -1`, so the forward-cone
+  winner takes precedence. The spec's "In-range hit marker" requirement is
+  reworded to match, including a new "only the preferred target is marked"
+  scenario.

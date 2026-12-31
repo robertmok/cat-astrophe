@@ -28,6 +28,7 @@ import { createRenderer, createScene, bindResize } from '../scene/scene.js';
 import { createGameCamera } from '../scene/camera.js';
 import { createKitchen } from '../scene/kitchen.js';
 import { createChargeIndicator } from '../scene/chargeIndicator.js';
+import { createInRangeIndicator } from '../scene/inRangeIndicator.js';
 import { createCat } from '../entities/cat.js';
 import { createSpawner } from '../game/spawner.js';
 import { createScoreSystem } from '../game/ScoreSystem.js';
@@ -68,6 +69,11 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
   // --- Charge indicator (task 2.4): glowing ring around the cat while Space
   //     is held ---
   const chargeIndicator = createChargeIndicator(scene);
+  // --- In-range marker (gameplay-updates task 12.x): a soft ring glow under
+  //     every item inside the swing's hittable band — the forward reach cone
+  //     plus the grace band behind the cat — so the player can see exactly
+  //     when a swipe would land (src/scene/inRangeIndicator.js).
+  const inRangeIndicator = createInRangeIndicator(scene);
 
   // --- Score system (task 3.4): multiplied points per whack, combo
   //     multiplier, and a guarded localStorage high score ---
@@ -153,6 +159,8 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
     maxChargeCooldown,
     chargeLockCap,
     hitWindow,
+    graceReach,
+    graceHalfWidth,
   } = CONFIG.paw;
   const PULLBACK_MAX = 0.9;  // radians the paw lifts back over the shoulder at full charge
   const STRIKE_ANGLE = -0.6; // radians past rest where the forward sweep ends
@@ -337,6 +345,12 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
       direction: { x: 0, y: 0, z: -1 },
       halfAngle: Math.min(reachAngle * hitboxScale, CONE_ANGLE_MAX),
       reach: pawReach,
+      // Grace band behind the cat (gameplay-updates task 12.x) rides on the
+      // same descriptor: hitTestCone, hitTestSweep, and the in-range marker
+      // all read it from here, so the glow can never promise a hit the swipe
+      // wouldn't land.
+      graceReach,
+      graceHalfWidth,
       zone: laneZoneBounds(cat.group.position.x),
       impulse,
       pop,
@@ -349,6 +363,12 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
   // scrolls it. Expected shape:
   // { group: Object3D, type: string, hit: boolean, hazard?: boolean }
   const items = [];
+  // Scratch set rebuilt every frame, holding at most one item: the single
+  // target `pickConeTarget` ranks first — the item the next normal swipe
+  // would actually strike. Fed to the in-range marker so the glow is driven by
+  // the hit rule's own ranking, never a second approximation of it, and never
+  // a ring on an item the swipe would miss.
+  const bandItems = new Set();
 
   // The reach cone is swept over the items each frame the swing is active, so
   // an item scrolling into range mid-swing still gets struck. A struck item
@@ -385,50 +405,91 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
       if (x < zone.xMin || x > zone.xMax) continue; // outside the lane zone
 
       const dz = origin.z - item.group.position.z; // depth in front of the cat
-      if (dz < 0 || dz > cone.reach) continue; // behind the cat or out of reach
+      if (dz > cone.reach) continue; // out of reach ahead
+      if (dz < 0) {
+        // Grace band behind the cat (gameplay-updates task 12.x): the same
+        // shallow strip the single-target swipe gets, so both swing types are
+        // judged against one consistent hittable band.
+        if (-dz > cone.graceReach) continue;
+        if (Math.abs(x - origin.x) > cone.graceHalfWidth) continue;
+      }
 
       strike(item, x - origin.x, cone);
     }
   }
 
-  // Single-target reach cone (gameplay-updates task 4.1), widened by
-  // CONFIG.paw.hitboxScale. Picks exactly one victim: with two items side by
-  // side only the one sitting most squarely in the cone gets swiped off, and
-  // the other survives.
-  function hitTestCone(items, cone) {
-    const origin = cone.origin;
-    const cosHalf = Math.cos(cone.halfAngle);
+  // The swing's hittable band in one place (gameplay-updates task 12.x): the
+  // forward reach cone *or* the grace band just behind the cat. pickConeTarget
+  // ranks its candidates with this, hitTestSweep borrows its depth rule, and
+  // the in-range marker (scene/inRangeIndicator.js) rings the item
+  // pickConeTarget ranks first — so the glow can never promise a hit the
+  // swipe wouldn't land.
+  //
+  // Returns null when the item is outside the band, else { facing, dist }.
+  // Grace-band-only candidates carry facing -1, which loses to every cone
+  // candidate: the cone's half-angle is clamped under a right angle
+  // (CONE_ANGLE_MAX), so anything inside it faces at least cos(halfAngle) > 0.
+  // A swipe therefore still prefers what is dead ahead, and ties inside a
+  // tier break by proximity exactly as before.
+  function inSwingBand(item, cone) {
+    if (item.hit || item.hazard) return null;
 
+    const origin = cone.origin;
+    const dx = item.group.position.x - origin.x;
+    const dy = item.group.position.y - origin.y;
+    const dz = item.group.position.z - origin.z;
+    const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (dist === 0 || dist > cone.reach) return null;
+
+    // The cone faces -z, so items in front of the cat have negative dz.
+    const facing = -dz / dist;
+    if (facing >= Math.cos(cone.halfAngle)) return { facing, dist };
+
+    // Grace band: an item that has just slipped behind the cat still counts
+    // while it sits inside the shallow strip behind the group origin — the
+    // backward timing forgiveness (CONFIG.paw.graceReach / graceHalfWidth).
+    if (dz >= 0 && dz <= cone.graceReach && Math.abs(dx) <= cone.graceHalfWidth) {
+      return { facing: -1, dist };
+    }
+    return null;
+  }
+
+  // Single-target reach cone (gameplay-updates task 4.1), widened by
+  // CONFIG.paw.hitboxScale and extended behind the cat by the grace band
+  // (task 12.x). Picks exactly one victim: with two items side by side only
+  // the one sitting most squarely in the cone gets swiped off, and the other
+  // survives. Grace-band candidates lose to anything inside the forward cone,
+  // so the band only catches what the cone would have missed.
+  //
+  // The ranking lives in pickConeTarget so the in-range marker can ring
+  // exactly the item the next normal swipe would strike — same ranking, same
+  // winner, one source of truth (gameplay-updates task 12.x).
+  function pickConeTarget(items, cone) {
     let target = null;
     let bestFacing = -Infinity; // alignment with the swipe direction, 1 = dead ahead
     let bestDist = Infinity;
 
     for (const item of items) {
-      if (item.hit || item.hazard) continue;
-
-      const dx = item.group.position.x - origin.x;
-      const dy = item.group.position.y - origin.y;
-      const dz = item.group.position.z - origin.z;
-      const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-      if (dist === 0 || dist > cone.reach) continue;
-
-      // The cone faces -z, so items in front of the cat have negative dz.
-      const facing = -dz / dist;
-      if (facing < cosHalf) continue;
+      const band = inSwingBand(item, cone);
+      if (!band) continue;
 
       // Most centred item wins; a dead heat resolves to the closer of the two.
       const closer =
-        facing > bestFacing + FACING_EPSILON ||
-        (Math.abs(facing - bestFacing) <= FACING_EPSILON && dist < bestDist);
+        band.facing > bestFacing + FACING_EPSILON ||
+        (Math.abs(band.facing - bestFacing) <= FACING_EPSILON && band.dist < bestDist);
       if (closer) {
         target = item;
-        bestFacing = facing;
-        bestDist = dist;
+        bestFacing = band.facing;
+        bestDist = band.dist;
       }
     }
+    return target;
+  }
 
+  function hitTestCone(items, cone) {
+    const target = pickConeTarget(items, cone);
     if (!target) return;
-    strike(target, target.group.position.x - origin.x, cone);
+    strike(target, target.group.position.x - cone.origin.x, cone);
   }
 
   // Strike: knock the item away from the cat, up, and spinning.
@@ -651,6 +712,18 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
       updatePaw(dt);
       hitTest(items);
     }
+
+    // In-range glow (gameplay-updates task 12.x): ring only the item the next
+    // normal swipe would strike — the `pickConeTarget` winner over the swing's
+    // hittable band — not every item sitting in it. Frozen outside `playing`
+    // so the markers clear during the fan spiral and the report card, exactly
+    // like the hit tests themselves.
+    bandItems.clear();
+    if (state === 'playing') {
+      const target = pickConeTarget(items, getSwingCone());
+      if (target) bandItems.add(target);
+    }
+    inRangeIndicator.update(dt, bandItems);
 
     // The indicator reads the paw's max-charge state directly so the highlight
     // zone and the cooldown refill stay in lockstep with the real gating
