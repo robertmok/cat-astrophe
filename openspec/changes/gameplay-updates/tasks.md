@@ -38,7 +38,7 @@
 
 ## 6. Title-screen instructions (capability: title-screen)
 
-- [ ] 6.1 Update the title-screen instructions block in `index.html` / `styles/hud.css` to document the touch controls (Left/Right buttons, hold-and-release swipe button) alongside the keyboard scheme; verify the copy is readable on short viewports and the Start action is unaffected
+- [x] 6.1 Update the title-screen instructions block in `index.html` / `styles/hud.css` to document the touch controls (Left/Right buttons, hold-and-release swipe button) alongside the keyboard scheme; verify the copy is readable on short viewports and the Start action is unaffected — implemented inline in the Slide/Swipe lines (index.html); no CSS change needed since the existing `.instructions p` styling covers the added copy
 
 ## 7. Integration verification
 
@@ -202,7 +202,17 @@ controls are **not** yet done — they are covered by 7.1:
   above the cat and tracking its slide — 4.7, 4.8.
 - Items/hazards readable at spawn depth and pooled recycling — 5.1.
 
-Section 6.1 (title-screen copy) is not started.
+Section 6.1 (title-screen copy) is implemented: the Slide and Swipe lines now
+mention the bottom-corner arrow buttons and the hold-and-release paw button
+alongside the keyboard scheme, matching the title-screen spec's "mentions the
+on-screen Left/Right and swipe buttons" scenario; the keyboard instructions
+remain listed and the Start action is untouched.
+
+The `openspec validate gameplay-updates --strict` warnings (three requirement
+texts over 500 characters — "Chargeable paw swipe", "Scoring items and
+combos", "In-range hit marker") are resolved by tightening each body below the
+limit; the detail they carried is preserved by the existing scenarios under
+each requirement.
 
 Section 2 (touch controls) is implemented: markup in index.html, styling in
 styles/hud.css (bottom-corner placement, 64px slide targets + round 88px paw

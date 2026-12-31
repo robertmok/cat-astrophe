@@ -28,17 +28,12 @@ continuously (endless runner) while the world scrolls toward the player.
 ### Requirement: Chargeable paw swipe
 
 Holding Spacebar or the on-screen swipe button SHALL charge the paw swipe,
-visualized by a glowing charge ring around the cat. The charge ring SHALL
-appear only after the swipe input has been held beyond a brief threshold, so
-a quick tap-swipe never flashes the indicator. Releasing SHALL trigger a
-paw swing that strikes scoring items within the paw's reach, and the reach SHALL
-stay live briefly after the strike animation ends. The hitbox SHALL be enlarged:
-items within reach and lateral tolerance are struck even outside the visual cone.
-The reach SHALL include a grace band just behind the cat: a scoring item that
-has slipped just past the paw's origin SHALL still be struck while it remains
-inside the band, extending the hittable window backward without widening the
-forward cone. Charge SHALL reset after each swing, and a brief cooldown SHALL
-precede re-charging.
+shown as a glow ring that appears only after a brief hold, so a quick tap
+never flashes it. Releasing SHALL swing the paw at scoring items in reach;
+the reach stays live briefly past the swing animation, includes a grace band
+just behind the cat, and is enlarged so near-miss items at the cone edge are
+still struck. Charge SHALL reset after each swing, with a brief cooldown
+before re-charging.
 
 #### Scenario: Charge then release
 
@@ -88,16 +83,13 @@ precede re-charging.
 
 ### Requirement: Scoring items and combos
 
-Mugs, wine glasses, and plates SHALL spawn ahead of the player and approach as
-the world scrolls. Wine glasses SHALL render as stemmed glasses — a footed
-base, a stem, a tapered bowl with a rim lip, and wine inside — built from
-primitives only. Each spawn event SHALL place a pattern of one to three
-items across distinct lanes. Items SHALL render at a clearly larger scale so
-they are readable from spawn distance, with per-type overrides where a larger
-scale would hide the in-range marker beneath a flat, wide item. Items SHALL be
-whackable for points and MUST not cause any penalty when missed. Consecutive
-whacks SHALL build a combo multiplier, reset by a hazard hit or a swing
-without hitting an item.
+Mugs, wine glasses, and plates SHALL spawn ahead of the player in patterns of
+one to three items across distinct lanes. Items SHALL render large enough to
+read at spawn distance — wine glasses as stemmed glasses from primitives only
+— with per-type overrides keeping the in-range marker visible. Items SHALL be
+whackable for points and MUST not cause a penalty when missed. Consecutive
+whacks SHALL build a combo multiplier, reset by a hazard hit or a missed
+swing.
 
 #### Scenario: Items spawn and approach
 
@@ -449,13 +441,11 @@ SHALL start back at the base chance.
 
 ### Requirement: In-range hit marker
 
-While the game is running, the single scoring item a normal swipe would strike —
-the best-ranked candidate inside the paw's hittable band (the forward reach cone
-or the grace band behind the cat) — SHALL be marked with a visible in-range
-indicator on the counter beneath it, so the player can see exactly when a swipe
-would land. The indicator SHALL be driven by the same target ranking the hit
-test runs (never a second approximation of it), SHALL show at most one marker at
-a time, SHALL follow the item as it moves, and SHALL clear when the item is no
+While the game is running, the single scoring item a normal swipe would strike
+— the best-ranked candidate inside the paw's hittable band — SHALL be marked
+with a visible in-range indicator on the counter beneath it. The indicator
+SHALL be driven by the same target ranking the hit test runs, show at most one
+marker at a time, follow the item as it moves, and clear when the item is no
 longer the preferred target, is struck, or despawns.
 
 #### Scenario: Glow appears when an item becomes hittable
