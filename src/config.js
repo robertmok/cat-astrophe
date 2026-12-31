@@ -112,8 +112,10 @@ export const CONFIG = {
     types: ['cucumber', 'sprayBottle', 'roomba'],
     spawnChance: 0.35, // chance a spawn tick also releases a hazard
     roomba: {
-      patrolSpeed: 1.4, // lateral speed in world units per second
-      patrolRange: 0.9, // half-width of the side-to-side patrol; the centre is shifted inward at spawn so the window stays inside the counter
+      // Lateral speed in world units per second. The patrol span itself is
+      // derived from the two lanes the Roomba occupies at spawn (see
+      // createRoomba in entities/hazards.js), so there is no range tunable.
+      patrolSpeed: 2.8,
     },
     // --- Hazard collision (tasks 4.3–4.4) ---
     lives: 3, // hits the player can take before the run ends

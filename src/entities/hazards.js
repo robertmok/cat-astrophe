@@ -332,10 +332,9 @@ export function createSprayBottle() {
 
 /**
  * Roomba: low cylinder body, sensor dome and side wheel details. The record
- * carries an `update(dt)` closure that patrols side-to-side within
- * CONFIG.hazards.roomba.patrolRange of a centre captured on the first tick,
- * shifted inward so the whole window stays inside the counter bounds
- * (task 4.2).
+ * carries an `update(dt)` closure that patrols the full width of the two
+ * lanes it occupies — bounds captured on the first tick from the spawn x and
+ * inset by the footprint so the body stays inside the counter (task 4.2).
  */
 
 // Approximate half-width of the roomba footprint (body radius 0.38 plus the
@@ -365,38 +364,53 @@ export function createRoomba() {
 
   const item = finishHazard(group, 'roomba');
 
-  // Patrol state (task 4.2): bounce between baseX ± patrolRange, where baseX
-  // is the spawn x captured on the first tick, clamped inward so the full
-  // window fits between the counter edges (|x| ≤ halfWidth − footprint).
-  let baseX = null;
+  // Patrol state (task 4.2): bounce across the FULL width of the two lanes
+  // the Roomba occupies. On the first tick the spawn x picks the lane, the
+  // neighbour is chosen with the same lean reservedLanes() uses (the middle
+  // lane leans right, outer lanes lean toward the counter centre), and the
+  // patrol bounds are that two-lane span inset by the footprint — so the
+  // body sweeps both lanes edge to edge without leaving the counter or
+  // crossing into the third, kept-clear lane.
+  let minX = null;
+  let maxX = null;
   let dir = Math.random() < 0.5 ? -1 : 1;
   function patrol(dt) {
-    if (baseX === null) {
-      const { patrolRange } = CONFIG.hazards.roomba;
-      const maxCentre =
-        CONFIG.counter.halfWidth - ROOMBA_HALF_WIDTH - patrolRange;
-      baseX = Math.max(-maxCentre, Math.min(maxCentre, group.position.x));
-      group.position.x = baseX;
+    if (minX === null) {
+      const { halfWidth } = CONFIG.counter;
+      const count = CONFIG.lanes.count;
+      const lane = laneIndexForX(group.position.x);
+      const middle = (count - 1) / 2;
+      const neighbour =
+        lane === middle
+          ? Math.min(count - 1, lane + 1)
+          : lane + Math.sign(middle - lane);
+      const start = Math.max(0, Math.min(lane, neighbour));
+      const end = Math.min(count - 1, Math.max(lane, neighbour));
+      const lw = laneWidth();
+      minX = -halfWidth + start * lw + ROOMBA_HALF_WIDTH;
+      maxX = -halfWidth + (end + 1) * lw - ROOMBA_HALF_WIDTH;
+      group.position.x = Math.max(minX, Math.min(maxX, group.position.x));
     }
-    const { patrolSpeed, patrolRange } = CONFIG.hazards.roomba;
+    const { patrolSpeed } = CONFIG.hazards.roomba;
     group.position.x += dir * patrolSpeed * dt;
-    if (group.position.x >= baseX + patrolRange) {
-      group.position.x = baseX + patrolRange;
+    if (group.position.x >= maxX) {
+      group.position.x = maxX;
       dir = -1;
-    } else if (group.position.x <= baseX - patrolRange) {
-      group.position.x = baseX - patrolRange;
+    } else if (group.position.x <= minX) {
+      group.position.x = minX;
       dir = 1;
     }
   }
   item.update = patrol;
 
   // Pooled recycling (task 7.2): Game.js nulls `update` on a hazard↔cat hit,
-  // and a reused record must re-centre its patrol on the NEW spawn x — so
-  // reset restores the patrol closure and clears baseX/dir.
+  // and a reused record must re-derive its patrol bounds from the NEW spawn
+  // x — so reset restores the patrol closure and clears the bounds/dir.
   const resetRecord = item.reset;
   item.reset = () => {
     item.update = patrol;
-    baseX = null;
+    minX = null;
+    maxX = null;
     dir = Math.random() < 0.5 ? -1 : 1;
     resetRecord();
   };

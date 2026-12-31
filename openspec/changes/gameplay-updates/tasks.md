@@ -17,6 +17,7 @@
 - [x] 3.1 Extend `findSpawnX` in `src/entities/hazards.js` to accept provisional same-tick placements so pattern members check clearance against each other as well as existing records; verify no two spawned entities intersect at the spawn depth
 - [x] 3.2 Add pattern placement to `src/game/spawner.js`: pick 1–3 items per spawn tick into distinct lanes using `CONFIG.spawner.pattern`, keeping hazard cadence unchanged; verify over several minutes of play that spawns arrive in patterns of 1–3 without overlaps
 - [x] 3.3 Add lane-reservation bookkeeping so a hazard (Roomba spanning ~2 lanes) reserves its lanes for its depth window and pattern item placement skips them; verify Roomba encounters stay avoidable with a clear lane
+- [x] 3.4 Make the Roomba patrol span the full width of the two lanes it occupies (bounds derived from the lane span at spawn, inset by its footprint, replacing the fixed `patrolRange` wobble around a shifted centre) and raise `CONFIG.hazards.roomba.patrolSpeed`; verify over a play-through that it sweeps both its lanes edge to edge without leaving the counter or entering the kept-clear lane — rides along with 7.1
 
 ## 4. Enlarged hitbox and max-charge multi-hit sweep (capability: game-core)
 
@@ -89,6 +90,8 @@ controls are **not** yet done — they are covered by 7.1:
   blocks re-charging) — sections 4.1–4.5.
 - Several minutes of play watching for overlapping pattern spawns — 3.1/3.2,
   and Roomba lane reservations leaving a clear lane — 3.3.
+- Roomba patrol sweeping its full two-lane span at the raised speed without
+  leaving the counter — 3.4.
 - Items/hazards readable at spawn depth and pooled recycling — 5.1.
 
 Section 6.1 (title-screen copy) is not started.

@@ -136,15 +136,11 @@ sweep will cover. A non-maxed swipe SHALL keep single-target behavior.
 ### Requirement: Max-charge swipe cooldown
 
 After a max-charge sweep, the paw SHALL enter a max-charge cooldown longer
-than the standard post-swipe cooldown. The max-charge cooldown SHALL NOT
-block the swipe input: a tap or a short hold SHALL still charge and release
-an ordinary single-target swipe while it runs. It SHALL instead cap how far
-the charge can build, below the maxed threshold, so no swipe performed during
-the cooldown can qualify as a max-charge sweep. That cap SHALL lift when the
-cooldown expires, so a hold spanning the expiry may still reach full charge.
-The charge indicator SHALL display the cooldown state and its progress so the
-player knows when the paw can charge again. A normal (non-maxed) swipe SHALL
-NOT trigger the max-charge cooldown.
+than the standard post-swipe cooldown, during which the charge is capped
+below the maxed threshold so no swipe performed while it runs can qualify as
+a max-charge sweep. Ordinary swipes SHALL still charge and release during
+the cooldown, and the cap SHALL lift when the cooldown expires. A normal
+(non-maxed) swipe SHALL NOT trigger the max-charge cooldown.
 
 #### Scenario: Maxed sweep triggers the cooldown
 
@@ -169,19 +165,26 @@ NOT trigger the max-charge cooldown.
 - **AND** releasing performs a single-target swipe rather than a sweep
 - **AND** once the cooldown expires the charge may continue to full
 
-#### Scenario: Cooldown indicator is visible
-
-- **GIVEN** the paw is on max-charge cooldown
-- **WHEN** the charge indicator is rendered
-- **THEN** it shows the cooldown state and its progress
-- **AND** it returns to the normal ready state when the paw can charge again
-
 #### Scenario: Normal swipe skips the long cooldown
 
 - **GIVEN** the player releases the swipe before the charge is maxed
 - **WHEN** the swipe resolves
 - **THEN** only the standard post-swipe cooldown applies
 - **AND** the max-charge cooldown is not triggered
+
+### Requirement: Cooldown progress display
+
+While the max-charge cooldown is running, the charge indicator SHALL display
+the cooldown state and its progress so the player knows when the paw can
+charge a max-charge sweep again, and SHALL return to the normal ready state
+when the cooldown ends.
+
+#### Scenario: Cooldown indicator is visible
+
+- **GIVEN** the paw is on max-charge cooldown
+- **WHEN** the charge indicator is rendered
+- **THEN** it shows the cooldown state and its progress
+- **AND** it returns to the normal ready state when the paw can charge again
 
 ### Requirement: Multi-lane spawn patterns respect separation
 
@@ -204,6 +207,23 @@ encounter unavoidable.
 - **WHEN** the remaining pattern items are placed
 - **THEN** no scoring item is placed in either lane the Roomba occupies at
   the same depth
+
+### Requirement: Roomba patrols its full occupied lane span
+
+A Roomba occupies two adjacent lanes. While it moves down the counter it
+SHALL patrol the full width of those two lanes — its centre travelling
+between the span's edges inset by its own footprint — sweeping across both
+lanes rather than wobbling around the spawn point, while remaining inside
+the counter bounds and never entering the unoccupied lane, so the encounter
+stays dodgeable through the kept-clear lane.
+
+#### Scenario: Roomba sweeps both of its lanes
+
+- **GIVEN** a Roomba spawned occupying two adjacent lanes
+- **WHEN** it patrols side-to-side while approaching the player
+- **THEN** its centre reaches both edges of its two-lane span, inset by its
+  footprint
+- **AND** it never leaves the counter or crosses into the unoccupied lane
 
 ### Requirement: Cat appearance and idle glance
 
