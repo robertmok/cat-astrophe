@@ -177,12 +177,20 @@ export function randomLaneX() {
 }
 
 /**
- * Lanes occupied by a hazard already sitting within `clearanceZ` of `z`
+ * Lanes occupied by records already sitting within `clearanceZ` of `z`
  * (gameplay-updates task 3.3). Derived from the live `items` array rather than
- * stored, so a reservation expires on its own once the hazard scrolls past the
- * spawn depth — no bookkeeping to keep in sync.
+ * stored, so a reservation expires on its own once the record scrolls past the
+ * spawn depth — no bookkeeping to keep in sync. Every record type reserves its
+ * own lane (a Roomba reserves its two-lane span), so a pattern placed after a
+ * hazard or a powerup can never double-book the lane that pickup occupies.
  *
- * @param {Array} items shared record array (items + hazards)
+ * A Roomba anchors its resolved patrol span on the record (`spanLanes`, set on
+ * the first patrol tick and cleared on pool reset); that anchored span wins
+ * over re-derivation, because the patrol carries the centre across the lane
+ * boundary and re-deriving from the current x would re-lean the span onto the
+ * wrong pair of lanes.
+ *
+ * @param {Array} items shared record array (items + hazards + powerups)
  * @param {number} z spawn depth
  * @returns {Set<number>} reserved lane indices
  */
@@ -191,8 +199,12 @@ export function reservedLanes(items, z) {
   const reserved = new Set();
   const count = CONFIG.lanes.count;
   for (const item of items) {
-    if (!item.hazard) continue;
     if (Math.abs(item.group.position.z - z) >= clearanceZ) continue;
+    if (item.spanLanes) {
+      reserved.add(item.spanLanes[0]);
+      reserved.add(item.spanLanes[1]);
+      continue;
+    }
     const centre = laneIndexForX(item.group.position.x);
     reserved.add(centre);
     if (laneSpanFor(item.type) > 1) {
@@ -213,28 +225,38 @@ export function reservedLanes(items, z) {
  * Overlap-aware spawn x (game-improvements task 3.2). Picks a lane centre, but
  * rejects any candidate that would sit within `clearanceZ` in z **and**
  * `clearanceX` laterally of a record already in the shared `items` array at
- * the spawn depth. Bounded retries (`overlapRetries`); if every candidate is
- * blocked, falls back to the candidate with the largest minimum separation so
- * placement degrades gracefully instead of looping forever.
+ * the spawn depth. Two complementary checks: every live record within
+ * `clearanceZ` of `z` reserves its full lane span (reservedLanes — the Roomba
+ * reserves two lanes), and the centre-distance `clearanceX` separation still
+ * rejects candidates that would intersect anything parked at the spawn depth.
+ * The span reservation is what catches wide hazards: clearanceX (1.2) is
+ * smaller than the lane pitch (2.0), so a centre-only check lets an
+ * adjacent-lane candidate slip inside the Roomba's two-lane span.
+ *
+ * Sweeps every lane in turn — bounded random retries could miss the last free
+ * lane and fall back onto an occupied one — picking at random among the lanes
+ * that are both unreserved and clear of the clearance; if every lane is
+ * blocked, the lane with the largest minimum separation wins so placement
+ * degrades gracefully instead of looping forever.
  *
  * Lives beside randomLaneX because this module owns the lane maths, and both
  * the spawner's item placement and the hazard spawn hook push into the same
  * items array — one check covers items and hazards alike.
  *
- * @param {Array} items shared record array (items + hazards)
+ * @param {Array} items shared record array (items + hazards + powerups)
  * @param {number} z spawn depth the new record will occupy
  * @param {object} [options]
  * @param {Array<{x:number, z:number}>} [options.provisional] placements already
  *   chosen for the current pattern; checked exactly like live records so the
  *   members of one pattern never overlap each other (task 3.2).
- * @param {Set<number>} [options.avoidLanes] lanes to skip, from reservedLanes()
- *   (task 3.3).
+ * @param {Set<number>} [options.avoidLanes] extra lanes to skip on top of the
+ *   live span reservations (task 3.3); unioned in, never replaces them.
  * @param {number|null} [options.preferredLane] lane this record wants; taken
- *   outright when free, otherwise the search falls through to random picks.
+ *   outright when free, otherwise the search falls through to the sweep.
  * @returns {number} x position for the new record
  */
 export function findSpawnX(items, z, options = {}) {
-  const { clearanceX, clearanceZ, overlapRetries } = CONFIG.spawner;
+  const { clearanceX, clearanceZ } = CONFIG.spawner;
   const { provisional = [], avoidLanes = null, preferredLane = null } = options;
 
   // Minimum |x| separation from anything within clearanceZ of the spawn depth.
@@ -253,7 +275,18 @@ export function findSpawnX(items, z, options = {}) {
     return min;
   };
 
-  const laneFree = (lane) => !avoidLanes || !avoidLanes.has(lane);
+  // Span-aware lane blocking: every record already at the spawn depth reserves
+  // its full lane span (reservedLanes — the Roomba reserves two lanes), plus
+  // any lanes the caller asked to skip. Without this the centre-distance check
+  // alone lets an adjacent-lane candidate slip inside a wide hazard's span —
+  // clearanceX (1.2) is smaller than the lane pitch (2.0), so a heart placed
+  // "clear" of the Roomba's centre still sat on its body.
+  const occupied = new Set(reservedLanes(items, z));
+  if (avoidLanes) {
+    for (const lane of avoidLanes) occupied.add(lane);
+  }
+
+  const laneFree = (lane) => !occupied.has(lane);
 
   // Preferred lane first: pattern members claim their lane outright, which is
   // what lands a 3-item pattern in three distinct lanes.
@@ -262,23 +295,30 @@ export function findSpawnX(items, z, options = {}) {
     if (separationAt(x) >= clearanceX) return x;
   }
 
-  let best = randomLaneX();
+  // Deterministic sweep over every lane: the one genuinely free lane can never
+  // be missed the way bounded random retries could (that fallback is what
+  // stacked pickups on top of hazards). Variety survives because the pick is
+  // uniform among the lanes that clear the clearance.
+  const clearLanes = [];
+  let best = -1;
   let bestSeparation = -Infinity;
 
-  for (let attempt = 0; attempt < overlapRetries; attempt += 1) {
-    const lane = Math.floor(Math.random() * CONFIG.lanes.count);
+  for (let lane = 0; lane < CONFIG.lanes.count; lane += 1) {
     if (!laneFree(lane)) continue;
-    const x = laneCenterX(lane);
-    const minSeparation = separationAt(x);
-    if (minSeparation >= clearanceX) return x;
+    const minSeparation = separationAt(laneCenterX(lane));
+    if (minSeparation >= clearanceX) clearLanes.push(lane);
     if (minSeparation > bestSeparation) {
       bestSeparation = minSeparation;
-      best = x;
+      best = lane;
     }
   }
 
-  // Every retry collided — take the most-separated candidate found.
-  return best;
+  if (clearLanes.length > 0) {
+    return laneCenterX(clearLanes[Math.floor(Math.random() * clearLanes.length)]);
+  }
+  // Every lane is avoided or blocked — take the most-separated candidate found.
+  if (best >= 0) return laneCenterX(best);
+  return randomLaneX();
 }
 
 /**
@@ -386,6 +426,12 @@ export function createRoomba() {
           : lane + Math.sign(middle - lane);
       const start = Math.max(0, Math.min(lane, neighbour));
       const end = Math.min(count - 1, Math.max(lane, neighbour));
+      // Anchor the occupied span on the record so reservedLanes() keeps
+      // reserving these two lanes even after the patrol carries the centre
+      // across the lane boundary. Re-deriving from the current x would
+      // re-lean (the middle lane leans right) and free the claimed lane
+      // while the body still sweeps it — spawning pickups onto the Roomba.
+      item.spanLanes = [start, end];
       const lw = laneWidth();
       minX = -halfWidth + start * lw + ROOMBA_HALF_WIDTH;
       maxX = -halfWidth + (end + 1) * lw - ROOMBA_HALF_WIDTH;
@@ -405,13 +451,15 @@ export function createRoomba() {
 
   // Pooled recycling (task 7.2): Game.js nulls `update` on a hazard↔cat hit,
   // and a reused record must re-derive its patrol bounds from the NEW spawn
-  // x — so reset restores the patrol closure and clears the bounds/dir.
+  // x — so reset restores the patrol closure and clears the bounds/dir and
+  // the anchored span reservation.
   const resetRecord = item.reset;
   item.reset = () => {
     item.update = patrol;
     minX = null;
     maxX = null;
     dir = Math.random() < 0.5 ? -1 : 1;
+    item.spanLanes = null;
     resetRecord();
   };
 

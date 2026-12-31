@@ -77,6 +77,11 @@ function shuffledLanes() {
  * @param {(items: Array, scene: THREE.Scene) => void} [options.spawnHazard]
  *   hazard spawner hook: called alongside every item spawn. Spawned hazards
  *   scroll with the counter and cull through this same update loop.
+ * @param {(items: Array, scene: THREE.Scene) => void} [options.spawnPowerup]
+ *   powerup hook (powerup-items task 2.1): called after the hazard hook on
+ *   every spawn tick, so the hazard's lane reservation is already in the live
+ *   array when the hook places its pickup. The hook owns the chance roll;
+ *   spawned powerups scroll and cull through this same update loop.
  * @param {(type: string) => object} [options.createItem]
  *   item factory (task 7.2): Game.js passes a pooled acquire so spawns
  *   recycle records instead of rebuilding them; defaults to the plain builder.
@@ -87,6 +92,7 @@ function shuffledLanes() {
 export function createSpawner(scene, items, options = {}) {
   const {
     spawnHazard = null,
+    spawnPowerup = null,
     createItem = buildItem,
     releaseItem = null,
   } = options;
@@ -123,9 +129,10 @@ export function createSpawner(scene, items, options = {}) {
    */
   function spawnPattern(z) {
     const size = pickPatternSize();
-    // Reservations are derived from the live array (task 3.3): a hazard that
-    // already sits at the spawn depth — the Roomba reserves two lanes — has
-    // those lanes taken away from the pattern before placement starts.
+    // Reservations are derived from the live array (task 3.3): every record
+    // that already sits at the spawn depth has its lane taken away from the
+    // pattern before placement starts — the Roomba reserves two, and a hazard
+    // or powerup placed earlier this tick reserves its own.
     const avoidLanes = reservedLanes(items, z);
     const provisional = [];
     let placed = 0;
@@ -171,6 +178,11 @@ export function createSpawner(scene, items, options = {}) {
         // reservation is derived from the live items array, so placing the
         // hazard before the pattern is what lets the pattern skip its lanes.
         if (spawnHazard) spawnHazard(items, scene);
+        // Powerup second (powerup-items task 2.1): the hazard's lane
+        // reservation is already in the live array, so the hook's findSpawnX
+        // keeps the pickup off hazard lanes — and spawnPattern below reads the
+        // same array, so the pattern yields to the powerup's lane too.
+        if (spawnPowerup) spawnPowerup(items, scene);
         spawnPattern(spawnZ);
         timer = randomInterval() * Math.max(intervalScale, CONFIG.spawner.ramp.floor);
       }

@@ -33,7 +33,8 @@ import { createCat } from '../entities/cat.js';
 import { createSpawner } from '../game/spawner.js';
 import { createScoreSystem } from '../game/ScoreSystem.js';
 import { createHazardPool, updateHazards, findSpawnX, laneZoneBounds } from '../entities/hazards.js';
-import { updateItemPhysics, createItemPool } from '../entities/items.js';
+import { updateItemPhysics, updatePowerups, createItemPool } from '../entities/items.js';
+import { createBursts } from '../entities/particles.js';
 import { createInput } from '../input.js';
 import { createGameLoop } from './GameLoop.js';
 
@@ -100,6 +101,11 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
   // Seconds of invulnerability left after the cat lands from a hit; blocks
   // re-hits while the white blink plays (task 4.4).
   let hitInvulnT = 0;
+  // Seconds of powerup invulnerability left (powerup-items task 1.2): the
+  // rainbow star's window. Kept separate from hitInvulnT because the two
+  // windows differ in source, duration, and visuals — a life-up never grants
+  // one, and a hazard hit never cuts one short.
+  let powerupInvulnT = 0;
 
   // --- Title-screen attract mode ---
   // While the title screen is up the kitchen keeps scrolling as a live backdrop
@@ -407,7 +413,9 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
     const origin = cone.origin;
 
     for (const item of items) {
-      if (item.hit || item.hazard) continue;
+      // Powerups ride out the sweep untouched (powerup-items task 3.1) —
+      // collection is touch-only, and a swipe must never "score" a pickup.
+      if (item.hit || item.hazard || item.powerup) continue;
 
       const x = item.group.position.x;
       if (x < zone.xMin || x > zone.xMax) continue; // outside the lane zone
@@ -440,7 +448,10 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
   // A swipe therefore still prefers what is dead ahead, and ties inside a
   // tier break by proximity exactly as before.
   function inSwingBand(item, cone) {
-    if (item.hit || item.hazard) return null;
+    // Powerups are collected by touch, never swatted (powerup-items task 3.1):
+    // keeping them out of the band also keeps the in-range marker's glow off
+    // them — the marker rings whatever the next swipe would actually strike.
+    if (item.hit || item.hazard || item.powerup) return null;
 
     const origin = cone.origin;
     const dx = item.group.position.x - origin.x;
@@ -517,6 +528,9 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
   //     inside items.js/hazards.js, so nothing here ever needs disposing ---
   const itemPool = createItemPool();
   const hazardPool = createHazardPool();
+  // Collection bursts (powerup-items task 5.x): one instanced pool stands in
+  // for every pickup effect; cosmetic-only, never touches the items array.
+  const bursts = createBursts(scene);
   // Route a despawned record back to the pool matching its kind.
   const releaseRecord = (item) =>
     (item.hazard ? hazardPool : itemPool).release(item);
@@ -550,8 +564,28 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
     items.push(item);
   }
 
+  /**
+   * Powerup spawner hook (powerup-items tasks 2.1–2.2). The spawner calls this
+   * after the hazard hook on every spawn tick, so the hazard's lane reservation
+   * is already in the live items array when findSpawnX picks a lane — a
+   * powerup never shares a lane with a hazard, and spawnPattern (called after
+   * this hook) reads the same array, so the pattern yields to the powerup's
+   * lane too. 5% of ticks release a pickup (CONFIG.powerups.spawnChance);
+   * which one is a coin flip between star and heart.
+   */
+  function spawnPowerup(items, scene) {
+    if (Math.random() >= CONFIG.powerups.spawnChance) return;
+    const { types } = CONFIG.powerups;
+    const type = types[Math.floor(Math.random() * types.length)];
+    const item = itemPool.acquire(type);
+    item.group.position.set(findSpawnX(items, CONFIG.spawner.spawnZ), 0, CONFIG.spawner.spawnZ);
+    scene.add(item.group);
+    items.push(item);
+  }
+
   const spawner = createSpawner(scene, items, {
     spawnHazard,
+    spawnPowerup,
     createItem: (type) => itemPool.acquire(type),
     releaseItem: releaseRecord,
   });
@@ -560,7 +594,10 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
   // Runs only in the `playing` state: mid-spiral the cat is airborne and
   // untouchable, and the run is over once it lands with no lives left.
   function checkHazardCollisions() {
-    if (hitInvulnT > 0) return;
+    // Powerup invulnerability (powerup-items task 4.4): during the rainbow
+    // window the cat passes through hazards safely — no life lost, no combo
+    // reset, no spiral. The window is owned by applyPowerup/cat.startRainbow.
+    if (hitInvulnT > 0 || powerupInvulnT > 0) return;
 
     for (let i = items.length - 1; i >= 0; i--) {
       const item = items[i];
@@ -617,6 +654,49 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
     setState('playing');
   }
 
+  // --- Powerup ↔ cat collision (powerup-items task 3.1) ---
+  // Collected by touch, never by swipe: inSwingBand and hitTestSweep skip
+  // `powerup` records, so running into one is the only way to take it. The
+  // AABB mirrors the hazard test's shape but uses the powerup's own (larger,
+  // forgiving) extents — a pickup should be easy to grab. Collected powerups
+  // burst particles and recycle immediately: they're consumed, not struck, so
+  // they never join the knock-away physics path.
+  function checkPowerupCollisions() {
+    const { catHalfWidth } = CONFIG.hazards;
+    const { extents } = CONFIG.powerups;
+    for (let i = items.length - 1; i >= 0; i--) {
+      const item = items[i];
+      if (!item.powerup || item.hit) continue;
+
+      const dx = Math.abs(item.group.position.x - cat.group.position.x);
+      const dz = Math.abs(item.group.position.z - cat.group.position.z);
+      if (dx > catHalfWidth + extents || dz > 0.75 + extents) continue; // AABB miss
+
+      bursts.burst(item.group.position, CONFIG.colors.items[item.type]);
+      applyPowerup(item.type);
+      item.hit = true; // consumed: the cull/physics passes skip it
+      scene.remove(item.group);
+      items.splice(i, 1);
+      releaseRecord(item); // powerup records carry hazard: false → item pool
+    }
+  }
+
+  // --- Powerup effects (powerup-items tasks 3.2–3.4 / 4.x / 5.4) ---
+  // Invulnerability: a rainbow window — checkHazardCollisions early-returns
+  // while it runs, and cat.startRainbow owns the coat cycle + expiry restore.
+  // Life-up: restore one life, clamped so the three-icon yarn-ball HUD can
+  // never overflow; ui.js's dirty-checked sync clears the .lost class on the
+  // next frame. At max lives the heart is still consumed (the burst plays) —
+  // task 7.4 — it just doesn't stack.
+  function applyPowerup(type) {
+    if (type === 'invulnerability') {
+      powerupInvulnT = CONFIG.powerups.invulnTime;
+      cat.startRainbow(CONFIG.powerups.invulnTime);
+    } else {
+      lives = Math.min(lives + 1, CONFIG.powerups.maxLives);
+    }
+  }
+
   // End of run: freeze the score, hand the report-card numbers to the HUD,
   // and halt the simulation by stopping the loop (task 5.1). Rendering stops
   // with it — the last frame stays on screen under the game-over modal.
@@ -647,11 +727,13 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
       releaseRecord(item);
     }
     items.length = 0;
+    bursts.reset(); // clear any collection bursts still mid-flight
 
     // Fresh run state (high score persists inside ScoreSystem).
     scoreSystem.reset(); // score 0, combo 1x, best combo 1
     lives = CONFIG.hazards.lives; // back to 3 lives
     hitInvulnT = 0;
+    powerupInvulnT = 0; // a fresh run starts vulnerable (powerup-items task 1.2)
     lateralSpeed = 0;
 
     // Cancel any in-flight charge/swing so a held key doesn't carry over.
@@ -767,9 +849,19 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
     // Hazard per-frame updates (task 4.1): Roomba patrol via the `update(dt)`
     // closure on Roomba records. No-op for other hazard types.
     updateHazards(items, dt);
+    // Powerup bounce/spin (powerup-items task 2.5): the sine hover for live
+    // pickups; no-op for scoring items and hazards.
+    updatePowerups(items, dt);
 
     if (hitInvulnT > 0) hitInvulnT -= dt;
-    if (state === 'playing') checkHazardCollisions();
+    if (powerupInvulnT > 0) powerupInvulnT -= dt;
+    if (state === 'playing') {
+      checkHazardCollisions();
+      // Powerups are touch-collected (powerup-items task 3.1) — keep them
+      // frozen with the rest of gameplay: a spiral or report card shouldn't
+      // vacuum up pickups mid-animation.
+      checkPowerupCollisions();
+    }
 
     if (state === 'cat-hit' && !cat.isSpiraling()) resolveCatHit();
 
@@ -786,20 +878,31 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
       }
     }
 
+    // Collection bursts (powerup-items task 5.x): cosmetic-only, so they step
+    // in every state — a burst launched on the final collection keeps playing
+    // through game over instead of freezing mid-air.
+    bursts.update(dt);
+
     follow(cat.group.position, dt); // damped chase cam from scene/camera.js
     renderer.render(scene, camera);
   }
 
-  // --- Cat anchor for HUD popups (gameplay-updates task 4.8): project a
-  // point just above the cat's head into CSS pixel coordinates, so the bonus
-  // popup can float next to the cat instead of the HUD corner. Pure math —
-  // this module still never touches the DOM.
-  const BONUS_ANCHOR_Y = 1.35; // above the head group (y 0.78) and its ears
+  // --- Cat anchor for HUD overlays (gameplay-updates task 4.8): project a
+  // point on the cat into CSS pixel coordinates so DOM elements (the bonus
+  // popup, the star-duration indicator) can track the cat instead of sitting
+  // in a HUD corner. Pure math — this module still never touches the DOM.
+  const BONUS_ANCHOR_Y = 1.35; // default: above the head group (y 0.78) and ears
   const anchorScratch = new Vector3();
-  function getCatAnchorScreen() {
+  /**
+   * Project a point on the cat into CSS pixels.
+   * @param {number} [yOffset=BONUS_ANCHOR_Y] - height above the cat's group
+   *   origin (its paws); pass 0 for a feet-level anchor, as used by the
+   *   star-duration indicator (powerup-items task 8.3)
+   */
+  function getCatAnchorScreen(yOffset = BONUS_ANCHOR_Y) {
     anchorScratch.set(
       cat.group.position.x,
-      cat.group.position.y + BONUS_ANCHOR_Y,
+      cat.group.position.y + yOffset,
       cat.group.position.z,
     );
     anchorScratch.project(camera); // NDC (-1..1)
@@ -810,6 +913,51 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
       y: (-anchorScratch.y * 0.5 + 0.5) * h,
     };
   }
+
+  // --- Startup warm-up (perf: sub-second hitch on first pickup) ---
+  // The first collection burst and the first powerup spawn each pay a
+  // one-time WebGL cost that otherwise lands as a visible stutter
+  // mid-play: PARTICLE_MATERIAL's program (plus the lazily allocated
+  // instanceColor buffer and instance-matrix upload) compiles on the
+  // first burst, and the powerup meshes' emissive standard-material
+  // programs + geometry uploads compile on the first spawn. Render both
+  // once, parked far below the floor, at boot so those costs are paid
+  // during load instead. The warm-up renders happen synchronously inside
+  // createGame (before the first composited frame), and the final clean
+  // render leaves the canvas showing the pristine scene.
+  function warmUpGpuResources() {
+    // Bursts: fire one off-screen burst (allocates instanceColor and
+    // writes the instance matrices) and draw it. The burst mesh is
+    // frustumCulled = false, so it renders even parked below the floor.
+    bursts.burst(anchorScratch.set(0, -1000, 0), 0xffffff);
+    bursts.update(0); // flag matrix/color uploads without advancing life
+    // Every entity type the run can spawn, parked off-screen. Frustum
+    // culling is disabled for the warm-up draw (restored below) so each
+    // mesh's material program + geometry upload compiles during load
+    // instead of on the first spawn mid-run — a deferred compile is a
+    // suspected mid-run hitch source. Scoring items + powerups share the
+    // item pool; hazards come from the hazard pool. releaseRecord() below
+    // routes each record back to the pool matching its kind.
+    const warmRecords = [
+      ...Object.keys(CONFIG.scoring.basePoints).map((type) => itemPool.acquire(type)),
+      ...CONFIG.hazards.types.map((type) => hazardPool.acquire(type)),
+      ...CONFIG.powerups.types.map((type) => itemPool.acquire(type)),
+    ];
+    for (const item of warmRecords) {
+      item.group.position.set(0, -1000, 0);
+      item.group.traverse((node) => { node.frustumCulled = false; });
+      scene.add(item.group);
+    }
+    renderer.render(scene, camera); // compile everything above
+    bursts.reset();
+    for (const item of warmRecords) {
+      item.group.traverse((node) => { node.frustumCulled = true; });
+      scene.remove(item.group);
+      releaseRecord(item); // hazard → hazardPool, else → itemPool
+    }
+    renderer.render(scene, camera); // clean frame — warm-up props never show
+  }
+  warmUpGpuResources();
 
   // --- Loop (task 5.1): the sole clock, via core/GameLoop.js ---
   const loop = createGameLoop({ renderer, update });
@@ -830,6 +978,10 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
     },
     getLives() {
       return lives;
+    },
+    /** Seconds of star-rainbow invulnerability left (powerup-items task 8.1). */
+    getPowerupInvulnTime() {
+      return powerupInvulnT;
     },
     /** Cat head anchor in CSS pixels, for HUD popups (gameplay-updates task 4.8). */
     getCatAnchorScreen,

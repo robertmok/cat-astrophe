@@ -14,6 +14,7 @@ The current gameplay loop has only two types of interactive elements: scoring it
 - Powerup items have a bounce up-and-down animation to make them visually distinct and attractive
 - Spawn system must ensure powerup items do not overlap with hazards or scoring items within a spawn wave
 - Title screen "how to play" instructions updated to describe the powerup items (collected by running through them; invulnerability grants temporary hazard immunity; life-up restores one life up to a maximum of three)
+- HUD gains a **star duration indicator**: while the star's rainbow invulnerability window is active, a gold star badge with a "Star" label and a draining progress bar shows how much time remains; it hides when the window expires or the run ends
 
 ## Capabilities
 
@@ -25,6 +26,7 @@ None - this change modifies existing capabilities rather than introducing new on
 
 - `game-core`: Adds powerup item types to the item spawn system, extends the item activation logic to include powerup effects, modifies the invulnerability system to support powerup-triggered invulnerability with visual feedback, and extends the lives system to support recovery through life-up powerups.
 - `title-screen`: Adds a requirement that the "how to play" instructions block describes the powerup items and how to collect them.
+- `hud-and-persistence`: Adds a requirement for the star duration indicator — a HUD readout showing the remaining time of the star's rainbow invulnerability window, hidden outside it.
 
 ## Impact
 
@@ -34,4 +36,5 @@ None - this change modifies existing capabilities rather than introducing new on
 - **Collision/activation**: Powerup items trigger effects on contact rather than scoring or damage
 - **Lives system**: Support for life recovery up to maximum
 - **Title screen**: Instructions block extended with powerup descriptions
+- **HUD**: New star duration indicator (markup in `index.html`, styles in `styles/hud.css`, sync in `src/ui.js`) reading the remaining invulnerability time via a new `getPowerupInvulnTime()` accessor on the game object
 - **No breaking changes**: This is purely additive to the existing game mechanics

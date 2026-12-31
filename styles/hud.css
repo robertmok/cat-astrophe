@@ -88,6 +88,53 @@ body {
   color: #ffd166;
 }
 
+/* --- Star duration indicator (powerup-items task 8.2) ---
+   Shows while the star's rainbow invulnerability window is active: a gold
+   star badge, a "Star" label, and a bar whose width src/ui.js drains from
+   full to empty over CONFIG.powerups.invulnTime seconds. Anchored beneath
+   the cat — src/ui.js writes left/top each frame from
+   game.getCatAnchorScreen(0) (the cat's paws), and the transform parks the
+   row just below that point. Procedural — same convention as the yarn-ball
+   lives and paw icons. */
+#powerup-indicator {
+  position: absolute;
+  left: 50%;
+  top: 50%; /* overwritten every frame while shown */
+  transform: translate(-50%, 10px);
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+/* Gold star, matching the invulnerability pickup's emissive tint (#ffd54a). */
+.star-badge {
+  width: 1.15rem;
+  height: 1.15rem;
+  background: #ffd54a;
+  /* four-point sparkle via clip-path — no image assets */
+  clip-path: polygon(
+    50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%,
+    50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%
+  );
+}
+
+.powerup-track {
+  width: 4.5rem;
+  height: 0.55rem;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45); /* dark trough, readable over the kitchen */
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+
+.powerup-bar {
+  display: block;
+  width: 100%; /* ui.js writes the draining width; full by default */
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #ffd54a, #ffe08a); /* star gold */
+}
+
 /* --- Multi-hit sweep bonus popup (gameplay-updates task 4.8) ---
    Flashed above the cat's head when a max-charge sweep strikes two or more
    items: pop in, hold, fade up. src/ui.js writes left/top every frame from
@@ -539,6 +586,10 @@ body {
   background: #e6f3dc; /* light cucumber green */
 }
 
+.icon-powerup {
+  background: #fff3d6; /* warm cream-gold — reuses the score tint; no new hues (task 6.2) */
+}
+
 .instruction-row p {
   margin: 0.2rem 0 0; /* sits the text against the icon's optical center */
 }
@@ -602,6 +653,15 @@ body {
 
   /* No pop-in motion; ui.js's hide timer still removes the popup after 900ms. */
   #bonus-popup.pop {
+    animation: none;
+  }
+
+  /* The star indicator carries no animation of its own — the bar's width
+     update is informational, so nothing to suppress here (powerup-items
+     task 8.2); this rule exists to keep that guarantee explicit. */
+  #powerup-indicator,
+  .powerup-bar {
+    transition: none;
     animation: none;
   }
 }

@@ -65,6 +65,30 @@ const PLATE_RES = {
   disc: new THREE.CylinderGeometry(0.42, 0.34, 0.07, 24),
 };
 
+// Powerup resources (powerup-items tasks 2.3–2.4): emissive materials so the
+// star and heart glow against the warm kitchen light. Geometries are shared
+// singletons across every pickup of their type through the item pool —
+// spawning still costs only the Group/Mesh wrappers (task 7.2 pattern).
+const POWERUP_RES = {
+  star: new THREE.MeshStandardMaterial({
+    color: CONFIG.colors.items.invulnerability,
+    emissive: CONFIG.colors.items.invulnerability,
+    emissiveIntensity: 0.55,
+    roughness: 0.3,
+  }),
+  // One octahedron used twice per star, stretched along different axes: the
+  // crossed pair reads as a four-point sparkle from the chase camera.
+  starSpike: new THREE.OctahedronGeometry(0.24, 0),
+  heart: new THREE.MeshStandardMaterial({
+    color: CONFIG.colors.items.lifeUp,
+    emissive: CONFIG.colors.items.lifeUp,
+    emissiveIntensity: 0.5,
+    roughness: 0.35,
+  }),
+  heartLobe: new THREE.SphereGeometry(0.15, 12, 12),
+  heartTip: new THREE.ConeGeometry(0.24, 0.32, 12),
+};
+
 /**
  * Visual scale for one item type: the per-type override from
  * CONFIG.visuals.itemScaleByType when there is one, otherwise the shared
@@ -103,6 +127,35 @@ function finishItem(group, type) {
     item.spin = 0;
     group.position.set(0, 0, 0);
     group.rotation.set(0, 0, 0);
+  };
+  return item;
+}
+
+/**
+ * Powerup finisher (powerup-items task 2.5): wraps finishItem with the
+ * collectible behaviour. `powerup: true` marks the record for Game.js's
+ * collision pass and for the swing-cone exclusions (a powerup is grabbed by
+ * running into it, never swatted). `update(dt)` steps the sine bounce and
+ * idle spin; the bounce timer lives in this closure and is zeroed by the
+ * reset wrapper, so a pooled record always bounces fresh off the hover line.
+ */
+function finishPowerup(group, type) {
+  const item = finishItem(group, type);
+  item.powerup = true;
+  let t = 0;
+  item.update = (dt) => {
+    const { hover, bounceAmplitude, bouncePeriod, spin } = CONFIG.powerups;
+    t += dt;
+    // |sin| gives a bounce (touch-and-rebound) rather than a float: the
+    // pickup kisses the hover line every half period — period `bouncePeriod`.
+    group.position.y =
+      hover + bounceAmplitude * Math.abs(Math.sin((Math.PI * t) / bouncePeriod));
+    group.rotation.y += spin * dt;
+  };
+  const baseReset = item.reset;
+  item.reset = () => {
+    baseReset();
+    t = 0; // pooled records bounce from the hover line again
   };
   return item;
 }
@@ -185,15 +238,66 @@ export function createPlate() {
   return finishItem(group, 'plate');
 }
 
+/**
+ * Invulnerability star (powerup-items task 2.3): two crossed, stretched
+ * octahedra — a four-point sparkle — in emissive gold. Collecting it starts
+ * the rainbow invulnerability window (Game.js applyPowerup).
+ */
+export function createInvulnerability() {
+  const group = new THREE.Group();
+  group.name = 'invulnerability';
+
+  const vertical = new THREE.Mesh(POWERUP_RES.starSpike, POWERUP_RES.star);
+  vertical.scale.set(0.7, 1.5, 0.7); // tall spike
+  vertical.position.y = 0.3;
+  group.add(vertical);
+
+  const horizontal = new THREE.Mesh(POWERUP_RES.starSpike, POWERUP_RES.star);
+  horizontal.scale.set(1.5, 0.7, 0.7); // wide spike
+  horizontal.position.y = 0.3;
+  group.add(horizontal);
+
+  return finishPowerup(group, 'invulnerability');
+}
+
+/**
+ * Life-up heart (powerup-items task 2.4): two lobes over a tip-down cone in
+ * emissive pink. Collecting it restores one life, clamped to
+ * CONFIG.powerups.maxLives (Game.js applyPowerup).
+ */
+export function createLifeUp() {
+  const group = new THREE.Group();
+  group.name = 'lifeUp';
+
+  const lobeL = new THREE.Mesh(POWERUP_RES.heartLobe, POWERUP_RES.heart);
+  lobeL.position.set(-0.11, 0.34, 0);
+  group.add(lobeL);
+
+  const lobeR = new THREE.Mesh(POWERUP_RES.heartLobe, POWERUP_RES.heart);
+  lobeR.position.set(0.11, 0.34, 0);
+  group.add(lobeR);
+
+  const tip = new THREE.Mesh(POWERUP_RES.heartTip, POWERUP_RES.heart);
+  tip.rotation.x = Math.PI; // apex down: the heart's point
+  tip.position.y = 0.2;
+  group.add(tip);
+
+  return finishPowerup(group, 'lifeUp');
+}
+
 const BUILDERS = {
   mug: createMug,
   wineGlass: createWineGlass,
   plate: createPlate,
+  // Powerups (powerup-items tasks 2.x): pooled like scoring items — the
+  // spawner's powerup hook acquires them by name.
+  invulnerability: createInvulnerability,
+  lifeUp: createLifeUp,
 };
 
 /**
  * Factory used by the spawner (task 3.2): build an item by type name.
- * @param {'mug'|'wineGlass'|'plate'} type
+ * @param {'mug'|'wineGlass'|'plate'|'invulnerability'|'lifeUp'} type
  */
 export function createItem(type) {
   const builder = BUILDERS[type];
@@ -224,6 +328,21 @@ export function updateItemPhysics(item, dt) {
     item.group.position.y < floorY ||
     Math.abs(item.group.position.x) > outOfBoundsX
   );
+}
+
+/**
+ * Step every live powerup's bounce/spin (powerup-items task 2.5). Game.js
+ * calls this next to updateHazards; records without `powerup: true` are
+ * skipped, so scoring items and hazards (whose own `update` closures live in
+ * the hazards pass) are untouched.
+ *
+ * @param {Array} items shared item/hazard array
+ * @param {number} dt frame delta in seconds
+ */
+export function updatePowerups(items, dt) {
+  for (const item of items) {
+    if (item.powerup && item.update) item.update(dt);
+  }
 }
 
 /**

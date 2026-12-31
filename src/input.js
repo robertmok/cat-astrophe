@@ -7,6 +7,10 @@
 
 const LEFT_KEYS = new Set(['ArrowLeft', 'KeyA']);
 const RIGHT_KEYS = new Set(['ArrowRight', 'KeyD']);
+// Precomputed code arrays for direction(): the per-frame hot path must not
+// spread the Sets into fresh arrays on every call.
+const LEFT_CODES = [...LEFT_KEYS];
+const RIGHT_CODES = [...RIGHT_KEYS];
 const SPACE_KEYS = new Set(['Space']);
 const PREVENT_DEFAULT = new Set([...LEFT_KEYS, ...RIGHT_KEYS, ...SPACE_KEYS]);
 
@@ -139,10 +143,10 @@ export function createInput({ onPress, onRelease, touch } = {}) {
     /** -1 (left), 0 (none/both), 1 (right) */
     direction() {
       const left =
-        [...LEFT_KEYS].some((code) => held.has(code)) ||
+        LEFT_CODES.some((code) => held.has(code)) ||
         touchButtons.some((b) => b.kind === 'left' && b.ids.size > 0);
       const right =
-        [...RIGHT_KEYS].some((code) => held.has(code)) ||
+        RIGHT_CODES.some((code) => held.has(code)) ||
         touchButtons.some((b) => b.kind === 'right' && b.ids.size > 0);
       if (left && !right) return -1;
       if (right && !left) return 1;

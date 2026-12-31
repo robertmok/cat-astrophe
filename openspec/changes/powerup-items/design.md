@@ -110,6 +110,42 @@ Both will use bright, saturated colors and emissive materials to stand out from 
 - Countdown timer decremented each frame: More prone to drift with variable frame rates
 - Separate invulnerability object: Unnecessary complexity for a simple boolean state
 
+### Decision: Star duration indicator in the HUD
+
+**Choice:** Reuse the existing HTML/CSS HUD overlay (consistent with the
+non-goal of building a new UI system) and add a small indicator row anchored
+beneath the cat: a gold star badge with a "Star" label plus a progress bar
+whose width drains from 100% to 0% over the star's 6-second window. The row
+tracks the cat each frame via the same screen-projection pattern as the bonus
+popup — `getCatAnchorScreen()` (gameplay-updates task 4.8), parameterized with
+a y-offset so the star indicator can anchor at the cat's feet. The game object
+exposes the countdown already tracked for the rainbow effect (`powerupInvulnT`
+in Game.js) through a new `getPowerupInvulnTime()` accessor, following the same
+read-only accessor pattern as `getLives()`. `src/ui.js`'s per-frame sync
+shows/hides the row, writes the bar width, and repositions it. The indicator is
+`aria-hidden` (decorative — the rainbow coat already communicates the active
+state) and honors `prefers-reduced-motion` (no pulse or width transition; only
+the informational width update remains).
+
+**Rationale:** The invulnerability risk ("players feel invincible") is
+mitigated by making the temporary nature explicit — a draining bar is the
+clearest at-a-glance countdown. Anchoring it beneath the cat keeps the
+countdown in the player's line of sight during the window, when their eyes are
+on the cat, not the HUD corner. Reusing the HUD keeps the styling conventions
+(cute font stack, label-beside-value rows, gold accents) and adds no new
+rendering surface.
+
+**Alternatives considered:**
+- A static row beside the Score/Combo readouts in the HUD column: simpler, but
+  the countdown sits far from the action — superseded by the beneath-the-cat
+  anchor
+- In-world 3D ring around the cat: more immersive but harder to read during
+  fast slides and adds per-frame 3D work
+- Numeric countdown text only ("Star 4.2s"): readable but less immediately
+  graspable than a draining bar, and chatty next to the cat
+- Reusing the combo-row styling exactly: rejected — the gold star badge needs
+  its own accent to read as a powerup, not a streak
+
 ## Risks / Trade-offs
 
 **Risk:** Powerups spawning too frequently could reduce challenge and make the game too easy.

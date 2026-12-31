@@ -62,10 +62,11 @@ export const CONFIG = {
     // --- Non-overlapping spawn placement (game-improvements task 3.x) ---
     // Minimum center-to-center separation for a new spawn: exceeds the largest
     // item/hazard extents (roomba 0.4 half + plate/mug radius + margin) so two
-    // records never intersect at spawn time.
+    // records never intersect at spawn time. findSpawnX sweeps every lane in
+    // turn and picks at random among the lanes that clear both values; if every
+    // lane is blocked the best-separated lane wins.
     clearanceX: 1.2,
     clearanceZ: 4.0,
-    overlapRetries: 8, // bounded lane re-picks before the max-separation fallback
   },
 
   // --- Cat lateral movement (task 2.x) ---
@@ -213,6 +214,28 @@ export const CONFIG = {
     },
   },
 
+  // --- Powerups (powerup-items task 1.3) ---
+  powerups: {
+    types: ['invulnerability', 'lifeUp'], // pickup kinds (powerup-items task 1.1)
+    spawnChance: 0.05, // chance a spawn tick also releases a powerup
+    invulnTime: 6, // seconds of rainbow invulnerability from the star
+    maxLives: 3, // life-up clamps here — the HUD shows three yarn balls
+    // Sine bounce (task 2.5): pickups hover and bounce so they read as
+    // collectibles rather than counter clutter.
+    hover: 0.25, // base height above the counter
+    bounceAmplitude: 0.2, // world units of bounce
+    bouncePeriod: 0.5, // seconds per bounce cycle
+    spin: 2.2, // radians per second of idle rotation
+    // Collection effects (tasks 4.x / 5.x)
+    hueCycle: 2, // seconds for the rainbow coat to sweep one full hue
+    particleCount: 24, // instanced particles per collection burst
+    particleLife: 0.5, // seconds a burst lives before removal
+    particleSpeed: 3.2, // launch speed of the fountain burst
+    // Forgiving pickup AABB (half-extent): powerups are a treat, not a trap —
+    // slightly larger than the hazard extents so grazing one still collects.
+    extents: 0.55,
+  },
+
   // --- Performance (task 7.2) ---
   perf: {
     // Directional-light shadow map resolution. 2048² was crisp but expensive
@@ -242,6 +265,10 @@ export const CONFIG = {
       wineGlass: 0x8f5bbd, // purple glass
       wine: 0x8e1f47, // deep wine red poured in the glass (task 14.1)
       plate: 0x6fa8dc, // soft blue
+      // Powerups (powerup-items task 1.3): emissive tints so the pickups glow
+      // against the warm kitchen light without needing their own light sources.
+      invulnerability: 0xffd54a, // star gold
+      lifeUp: 0xff5b8a, // heart pink
     },
     hazards: {
       cucumber: 0x7cb342, // garden green

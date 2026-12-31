@@ -24,6 +24,20 @@
           <span id="combo" class="hud-combo">&times;1</span>
         </div>
       </div>
+      <!-- Star duration indicator (powerup-items task 8.2): gold star badge +
+           "Star" label + a drain bar shown while the rainbow invulnerability
+           window is active, anchored beneath the cat via
+           game.getCatAnchorScreen() (same projection as the bonus popup);
+           src/ui.js toggles visibility and bar width from
+           game.getPowerupInvulnTime(). Decorative — the rainbow coat already
+           signals the active state, so it stays out of the a11y tree. -->
+      <div id="powerup-indicator" class="hidden" aria-hidden="true">
+        <span class="star-badge" aria-hidden="true"></span>
+        <span class="hud-label">Star</span>
+        <span class="powerup-track" aria-hidden="true">
+          <span id="powerup-bar" class="powerup-bar"></span>
+        </span>
+      </div>
       <!-- Multi-hit sweep bonus popup (gameplay-updates task 4.8): flashed by
            src/ui.js showBonusPopup() when a max-charge sweep strikes two or
            more items; positioned over the cat's head via
@@ -220,6 +234,24 @@
               <p>
                 <strong>Dodge</strong> cucumbers, spray bottles &amp; Roombas —
                 one touch costs a life
+              </p>
+            </li>
+            <li class="instruction-row">
+              <span class="instruction-icon icon-powerup" aria-hidden="true">
+                <svg viewBox="0 0 32 32" width="22" height="22">
+                  <path
+                    d="M12 3 l2 5.2 5.2 2 -5.2 2 -2 5.2 -2 -5.2 -5.2 -2 5.2 -2 z"
+                    fill="#ffd54a"
+                  />
+                  <path
+                    d="M20 28 c-3 -2.4 -5 -4.2 -5 -6.2 a2.65 2.65 0 0 1 5 -1.4 2.65 2.65 0 0 1 5 1.4 c0 2 -2 3.8 -5 6.2 z"
+                    fill="#ff5b8a"
+                  />
+                </svg>
+              </span>
+              <p>
+                <strong>Grab</strong> powerups — a star turns you rainbow and
+                invincible, a heart wins back a life
               </p>
             </li>
           </ul>

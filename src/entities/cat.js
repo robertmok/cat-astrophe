@@ -261,6 +261,10 @@ export function createCat() {
   // blinks white and hazards cannot cost another life.
   let invulnT = 0;
   let blinkT = 0;
+  // Powerup rainbow window (powerup-items task 4.x): while rainbowT > 0 the
+  // coat cycles hue and outranks the post-hit white blink. Game.js owns the
+  // damage bypass; this side is purely visual, like hitFlash.
+  let rainbowT = 0;
   // Spiral launch (task 4.3): null while grounded; an object while the cat
   // arcs up to the ceiling fan and back down (driven by Game's cat-hit state).
   let spiral = null;
@@ -534,8 +538,22 @@ export function createCat() {
     lean = THREE.MathUtils.damp(lean, targetLean, 10, dt);
     group.rotation.z = lean;
 
-    // --- Hit-flash blink (task 4.4) ---
-    if (invulnT > 0) {
+    // --- Hit-flash blink (task 4.4) / powerup rainbow (powerup-items 4.x) ---
+    if (rainbowT > 0) {
+      // The rainbow outranks the white blink: while it plays, the coat cycles
+      // hue — fur sweeps the full wheel, darkFur rides half a step behind for
+      // a two-tone gradient. HSL keeps the cycle saturated and bright so the
+      // cat stays visibly "powered up" against the warm kitchen light.
+      rainbowT = Math.max(0, rainbowT - dt);
+      const hue = (elapsed / CONFIG.powerups.hueCycle) % 1;
+      fur.color.setHSL(hue, 0.85, 0.6);
+      darkFur.color.setHSL((hue + 0.5) % 1, 0.7, 0.45);
+      if (rainbowT === 0) {
+        // Guarantee the original colours come back even if the window just expired
+        fur.color.setHex(furColor);
+        darkFur.color.setHex(darkFurColor);
+      }
+    } else if (invulnT > 0) {
       invulnT = Math.max(0, invulnT - dt);
       blinkT += dt;
       const flashOn = Math.floor(blinkT / CONFIG.hazards.blinkInterval) % 2 === 0;
@@ -557,6 +575,14 @@ export function createCat() {
     blinkT = 0;
   }
 
+  // Start a powerup rainbow window (powerup-items task 4.x): the coat cycles
+  // hue for `duration` seconds (update() owns the cycle and restores the
+  // original fur colours on expiry). The Game coordinator bypasses hazard
+  // collisions for the same window; this is the visual half.
+  function startRainbow(duration) {
+    rainbowT = duration;
+  }
+
   // --- Spiral launch (task 4.3) ---
   // The cat arcs up toward the ceiling fan, tumbles a couple of
   // revolutions, then drops back onto the counter at the same spot. Purely
@@ -571,6 +597,7 @@ export function createCat() {
     spiral = null;
     invulnT = 0;
     blinkT = 0;
+    rainbowT = 0; // a powerup rainbow ends with the run; colours restored below
     fur.color.setHex(furColor);
     darkFur.color.setHex(darkFurColor);
     cancelPose(); // clears any half-played swipe/pounce off the rig
@@ -620,7 +647,7 @@ export function createCat() {
 
   return {
     group, body, head, tailPivot, pawPivot, leftPawPivot,
-    update, hitFlash, startSpiral, isSpiraling, reset,
+    update, hitFlash, startRainbow, startSpiral, isSpiraling, reset,
     startSwipe, startPounce, isPosing,
   };
 }

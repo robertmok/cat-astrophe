@@ -6,6 +6,10 @@
 //   - #combo-row    label + value row, hidden while the multiplier reads ×1
 //   - #lives        three .yarn-ball icons; spent lives get the .lost class
 //                   (grayscale dim, see styles/hud.css)
+//   - #powerup-indicator  star duration countdown (powerup-items task 8.3):
+//                   shown while game.getPowerupInvulnTime() > 0, anchored
+//                   beneath the cat via game.getCatAnchorScreen(0); the bar's
+//                   width drains from full to empty over the star window
 //   - #bonus-popup  "Sweep Bonus +N!" flash for the max-charge multi-hit
 //                   bonus (gameplay-updates task 4.8); event-driven via
 //                   showBonusPopup(), positioned over the cat's head from
@@ -22,12 +26,16 @@
  * Create the HUD/report-card controller. Call bind(game) once the game
  * instance exists to wire the restart button and start syncing.
  */
+import { CONFIG } from './config.js';
+
 export function createHud() {
   const scoreEl = document.getElementById('score');
   const comboEl = document.getElementById('combo');
   const comboRowEl = document.getElementById('combo-row');
   const livesEl = document.getElementById('lives');
   const yarnBalls = Array.from(document.querySelectorAll('#lives .yarn-ball'));
+  const powerupRowEl = document.getElementById('powerup-indicator');
+  const powerupBarEl = document.getElementById('powerup-bar');
   const bonusEl = document.getElementById('bonus-popup');
 
   const modalEl = document.getElementById('report-card');
@@ -36,17 +44,24 @@ export function createHud() {
   const highScoreEl = document.getElementById('high-score');
   const restartBtn = document.getElementById('restart-btn');
 
+  // Feet-level anchor offset for the star indicator (powerup-items 8.3): the
+  // cat's group origin sits at its paws, and the CSS transform parks the row
+  // just below the projected point.
+  const CAT_FEET_ANCHOR_Y = 0;
+
   // Last rendered values — sync() skips DOM writes when nothing changed.
   let shownScore = -1;
   let shownCombo = -1;
   let shownLives = -1;
+  let shownInvuln = false; // star indicator visible? (powerup-items task 8.3)
+  let shownBarPct = -1; // last-written bar width in 0.1% steps; skips redundant style writes
   let bonusTimer = 0;
   let bonusVisible = false;
 
-  /** Park the popup at a CSS-pixel anchor (top-center of the text). */
-  function positionBonusPopup({ x, y }) {
-    bonusEl.style.left = `${x}px`;
-    bonusEl.style.top = `${y}px`;
+  /** Park an absolutely-positioned element at a CSS-pixel anchor. */
+  function positionAtAnchor(el, { x, y }) {
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
   }
 
   /**
@@ -59,7 +74,7 @@ export function createHud() {
    */
   function showBonusPopup(points, screenPos = null) {
     bonusEl.textContent = `Sweep Bonus +${points}!`;
-    if (screenPos) positionBonusPopup(screenPos);
+    if (screenPos) positionAtAnchor(bonusEl, screenPos);
     clearTimeout(bonusTimer);
     bonusEl.classList.remove('hidden', 'pop');
     void bonusEl.offsetWidth; // force reflow so the animation restarts
@@ -102,10 +117,41 @@ export function createHud() {
       shownLives = lives;
     }
 
+    // Star duration indicator (powerup-items task 8.3): visible only while the
+    // rainbow window runs, anchored beneath the cat (feet-level projection,
+    // re-done every frame so the row tracks its slide); the bar drains from
+    // full to empty over CONFIG.powerups.invulnTime. Hide/restart fall out of
+    // the same check: game.restart() zeroes the countdown, and the title/
+    // game-over screens hide #hud outright.
+    const invulnT = game.getPowerupInvulnTime();
+    const invulnActive = invulnT > 0;
+    if (invulnActive !== shownInvuln) {
+      powerupRowEl.classList.toggle('hidden', !invulnActive);
+      if (invulnActive) {
+        powerupBarEl.style.width = '100%'; // fresh window starts full
+        shownBarPct = 100;
+      } else {
+        shownBarPct = -1; // force a rewrite when the next window opens
+      }
+      shownInvuln = invulnActive;
+    }
+    if (invulnActive) {
+      const pct = Math.max(0, Math.min(1, invulnT / CONFIG.powerups.invulnTime));
+      // Quantized to 0.1% steps and dirty-checked: the bar only needs a
+      // style write when the displayed value actually changes (~167 writes
+      // per star window instead of one per frame).
+      const barPct = Math.round(pct * 1000) / 10;
+      if (barPct !== shownBarPct) {
+        powerupBarEl.style.width = `${barPct}%`;
+        shownBarPct = barPct;
+      }
+      positionAtAnchor(powerupRowEl, game.getCatAnchorScreen(CAT_FEET_ANCHOR_Y));
+    }
+
     // Ride the bonus popup above the cat while it shows (task 4.8): the cat
     // slides across the counter, so the anchor is re-projected every frame
     // rather than fixed at award time.
-    if (bonusVisible) positionBonusPopup(game.getCatAnchorScreen());
+    if (bonusVisible) positionAtAnchor(bonusEl, game.getCatAnchorScreen());
   }
 
   /**
