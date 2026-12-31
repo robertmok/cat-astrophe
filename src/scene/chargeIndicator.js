@@ -112,9 +112,10 @@ function drawPawShapes(ctx, size, style, grow) {
 /**
  * White paw print with a plum border and soft halo on a transparent canvas. The
  * core is white so the material's `color` tint decides its hue, which lets the
- * same texture serve the pink zone and the warm ready pop.
+ * same texture serve the pink zone, the warm ready pop, and the in-range
+ * target marker (imported by inRangeIndicator.js).
  */
-function makePawTexture() {
+export function makePawTexture() {
   const size = PAW_CANVAS;
   const canvas = document.createElement('canvas');
   canvas.width = size;

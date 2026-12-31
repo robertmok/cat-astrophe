@@ -88,9 +88,11 @@ precede re-charging.
 Mugs, wine glasses, and plates SHALL spawn ahead of the player and approach as
 the world scrolls. Each spawn event SHALL place a pattern of one to three
 items across distinct lanes. Items SHALL render at a clearly larger scale so
-they are readable from spawn distance. Items SHALL be whackable for points and
-MUST not cause any penalty when missed. Consecutive whacks SHALL build a combo
-multiplier, reset by a hazard hit or a swing without hitting an item.
+they are readable from spawn distance, with per-type overrides where a larger
+scale would hide the in-range marker beneath a flat, wide item. Items SHALL be
+whackable for points and MUST not cause any penalty when missed. Consecutive
+whacks SHALL build a combo multiplier, reset by a hazard hit or a swing
+without hitting an item.
 
 #### Scenario: Items spawn and approach
 
@@ -124,7 +126,7 @@ multiplier, reset by a hazard hit or a swing without hitting an item.
 
 - **GIVEN** the game is running
 - **WHEN** items appear at the spawn depth
-- **THEN** their shapes are identifiable without zooming, at the increased
+- **THEN** their shapes are identifiable without zooming, at their rendered
   visual scale
 
 ### Requirement: Procedural kitchen context
@@ -449,6 +451,13 @@ longer the preferred target, is struck, or despawns.
 - **GIVEN** a scoring item is approaching the cat
 - **WHEN** it becomes the item a normal swipe would strike
 - **THEN** a visible in-range marker appears beneath it on the counter
+
+#### Scenario: Marker stays visible beneath a wide item
+
+- **GIVEN** a plate is the preferred target
+- **WHEN** the in-range marker is drawn on the counter beneath it
+- **THEN** the marker stays visible around the plate's rim rather than being
+  fully hidden by it
 
 #### Scenario: Only the preferred target is marked
 

@@ -50,6 +50,19 @@ const PLATE_RES = {
 };
 
 /**
+ * Visual scale for one item type: the per-type override from
+ * CONFIG.visuals.itemScaleByType when there is one, otherwise the shared
+ * CONFIG.visuals.itemScale. Mirrors hazards.js's hazardScaleFor. Lives here
+ * because finishItem below is the only place item scale is applied.
+ *
+ * @param {string} type one of 'mug' | 'wineGlass' | 'plate'
+ * @returns {number} uniform scale for the item's root Group
+ */
+function itemScaleFor(type) {
+  return CONFIG.visuals.itemScaleByType[type] ?? CONFIG.visuals.itemScale;
+}
+
+/**
  * Shared finisher: enables shadow casting on every mesh and wraps the group
  * in the item contract. `hazard: false` keeps hitTest's hazard check honest
  * for items (task 4.x hazards will carry `hazard: true`). The `reset()` it
@@ -61,8 +74,11 @@ function finishItem(group, type) {
     if (node.isMesh) node.castShadow = true;
   });
   // Visual scale (gameplay-updates task 5.1): applied once at build time, so a
-  // pooled `reset()` never touches it and the counter reads consistently.
-  group.scale.setScalar(CONFIG.visuals.itemScale);
+  // pooled `reset()` never touches it and the counter reads consistently. The
+  // plate carries a smaller per-type override so the in-range paw-print marker
+  // beneath it isn't fully hidden; hit testing is lane/cone-based (CONFIG.paw),
+  // so the hitbox is unchanged by the visual scale.
+  group.scale.setScalar(itemScaleFor(type));
   const item = { group, type, hit: false, hazard: false, vx: 0, vy: 0, spin: 0 };
   item.reset = () => {
     item.hit = false;

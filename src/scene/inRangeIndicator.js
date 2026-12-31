@@ -1,31 +1,34 @@
-// In-range hit marker (gameplay-updates task 12.x): a soft ring glow laid flat
-// on the counter under the single scoring item the next normal swipe would
+// In-range hit marker (gameplay-updates task 12.x): a paw print laid flat on
+// the counter under the single scoring item the next normal swipe would
 // strike — the best-ranked candidate inside the paw's hittable band (the
 // forward reach cone plus the grace band behind the cat) — so the player can
 // see exactly when a swipe would land instead of guessing from the swipe's
 // animation. Game.js feeds it that one item each frame (the `pickConeTarget`
-// winner the hit test ranks first), so the glow can never promise a hit the
-// swipe wouldn't land, and never rings an item the swipe would miss.
+// winner the hit test ranks first), so the marker can never promise a hit the
+// swipe wouldn't land, and never marks an item the swipe would miss.
 //
 // Markers are keyed by item identity and chase the item's scrolling position
 // every frame, swelling in as the preferred target becomes a new item and
-// fading out as it stops being preferred, is struck, or despawns. Like
-// chargeIndicator.js, the silhouette is a canvas texture (one draw call, no
-// double-blended seams) — but this one uses normal blending, not additive: the
-// pale counter washes an additive glow out to near-white (the sweep-zone
-// precedent).
+// fading out as it stops being preferred, is struck, or despawns. The
+// silhouette is chargeIndicator.js's shared white paw texture — the same one
+// the max-charge zone stamps, tinted to match it so the paw reads consistently
+// everywhere (one draw call, no double-blended seams) — drawn with normal
+// blending, not additive: the pale counter washes an additive glow out to
+// near-white (the sweep-zone precedent).
 
 import * as THREE from 'three';
+import { makePawTexture } from './chargeIndicator.js';
 
 const MARKER_Y = 0.07; // just above the counter top (counter top is y = 0),
                        // above the charge ring's disc
-const MARKER_SIZE = 1.6; // world size of a marker's quad; the ring inside the
-                         // texture sits at ~0.66 of the half-size, so the glow
-                         // ring lands at ~0.53 world radius — hugging the base
-                         // of a strikeable item without swallowing it
+const MARKER_SIZE = 1.2; // world size of a marker's quad; the paw print fills
+                         // ~0.88 of its canvas, so the print lands at ~1.06
+                         // world units across — hugging the base of a
+                         // strikeable item without swallowing it, the same
+                         // footprint the ring it replaced had
 const FADE_IN_RATE = 14; // exponential ease-in speed when an item enters the band
 const FADE_OUT_RATE = 22; // ...and ease-out speed when it leaves — deliberately
-                          // snappier than the ease-in: the ring must not linger
+                          // snappier than the ease-in: the print must not linger
                           // after an item clears the band and slides behind the
                           // cat, or it reads as a promise the swipe no longer
                           // keeps. The ease-in stays slow so band-edge grazing
@@ -34,77 +37,21 @@ const PULSE_RATE = 8; // gentle throb speed (rad/s)
 const PULSE_AMPLITUDE = 0.07; // scale wobble amplitude at full level
 const MARKER_OPACITY = 0.85; // peak opacity of a fully swelled marker
 
-const MARKER_COLOR = new THREE.Color(0xffb03a); // warm amber target ring
-
-// The border is baked into the texture (same trick as chargeIndicator's paw
-// and bean silhouettes): a dark rim keeps its contrast against the pale
-// counter without a second draw or a second blend seam.
-const OUTLINE_COLOR = '#3a1b2e'; // deep plum outline
-const OUTLINE_HALO = 'rgba(58, 27, 46, 0.75)';
+// Same hot pink the max-charge zone's print is stamped in (chargeIndicator's
+// PAW_COLOR), so the two paw states read as one visual language; the shared
+// texture's white core takes the hue entirely, plum border and halo included.
+const MARKER_COLOR = new THREE.Color(0xff2e7a); // hot-pink target print
 
 // Every flat overlay is a unit quad scaled per frame; one shared geometry
 // covers every marker, same discipline as chargeIndicator.js.
 const QUAD = new THREE.PlaneGeometry(1, 1);
 
-const RING_CANVAS = 128;
-const RING_BORDER = 0.08; // white band width as a fraction of the canvas
-
-/**
- * White target ring with a plum border and soft halo on a transparent canvas:
- * a fat outlined pass first, the white band on top, and a faint glow pooling
- * inside. The core is white so the material's `color` tint decides its hue.
- */
-function makeRingTexture() {
-  const size = RING_CANVAS;
-  const r = size / 2;
-  const mid = r * 0.66; // ring centreline radius; kept clear of the canvas
-                        // border so the halo has room
-  const band = size * RING_BORDER; // white band width
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-
-  // Fat plum pass underneath: the border, dilated past the white band so only
-  // the rim survives (same two-pass trick as the paw print). The zero-offset
-  // blurred shadow lands underneath the solid border, so the halo only
-  // survives outside the ring.
-  ctx.shadowColor = OUTLINE_HALO;
-  ctx.shadowBlur = size * 0.06;
-  ctx.strokeStyle = OUTLINE_COLOR;
-  ctx.lineWidth = band * 2.1;
-  ctx.beginPath();
-  ctx.arc(r, r, mid, 0, Math.PI * 2);
-  ctx.stroke();
-
-  ctx.shadowColor = 'transparent';
-  ctx.shadowBlur = 0;
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = band;
-  ctx.beginPath();
-  ctx.arc(r, r, mid, 0, Math.PI * 2);
-  ctx.stroke();
-
-  // Faint glow pooling inside the ring, stopping clear of the plum rim.
-  const glow = ctx.createRadialGradient(r, r, 0, r, r, mid - band);
-  glow.addColorStop(0, 'rgba(255, 255, 255, 0.3)');
-  glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
-  ctx.fillStyle = glow;
-  ctx.beginPath();
-  ctx.arc(r, r, mid - band, 0, Math.PI * 2);
-  ctx.fill();
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
-
-const MAX_MARKERS = 3; // only one target ring is live at a time — the rest is
+const MAX_MARKERS = 3; // only one target print is live at a time — the rest is
                        // headroom for a just-struck item or a recently
                        // de-preferred one still fading out
 
 export function createInRangeIndicator(scene) {
-  const ringTexture = makeRingTexture();
+  const pawTexture = makePawTexture();
 
   const group = new THREE.Group();
   group.name = 'in-range-indicator';
@@ -116,7 +63,7 @@ export function createInRangeIndicator(scene) {
   const markers = [];
   for (let i = 0; i < MAX_MARKERS; i++) {
     const mat = new THREE.MeshBasicMaterial({
-      map: ringTexture,
+      map: pawTexture,
       color: MARKER_COLOR.clone(),
       transparent: true,
       opacity: 0,
@@ -185,7 +132,7 @@ export function createInRangeIndicator(scene) {
         // Exponential decay with a constant floor term so a fading marker
         // actually reaches zero and releases its slot (same trick as
         // chargeIndicator's glow). The floor is generous relative to the rate
-        // so the visible tail stays short — a nearly-transparent ring hanging
+        // so the visible tail stays short — a nearly-transparent print hanging
         // over the counter behind the cat is the "too slow" failure mode.
         marker.level = Math.max(
           0,

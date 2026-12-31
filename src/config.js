@@ -280,6 +280,17 @@ export const CONFIG = {
   // and materials stay shared; hit testing is lane-based, not mesh-based.
   visuals: {
     itemScale: 1.35,
+    // Per-type overrides. The plate is a flat, wide disc: at the shared scale
+    // its rim (~0.57 radius) fully covers the in-range paw-print marker
+    // (~0.53 radius) laid beneath it, so it gets a smaller override and the
+    // print peeks out around the plate. Hit testing is lane/cone-based
+    // (CONFIG.paw), not mesh-based, so the plate's hitbox is unchanged. Keep
+    // the override above 1.0 so the plate's top face (0.07 × scale) stays
+    // above the marker's MARKER_Y (0.07) — the print then reads as *under*
+    // the plate instead of drawing through it (1.05 puts the top at ~0.074).
+    itemScaleByType: {
+      plate: 1.05,
+    },
     hazardScale: 1.15,
     // Per-type overrides. The cucumber and spray bottle are slim props that
     // read as specks at the spawn depth, so they get a bigger bump than the

@@ -274,3 +274,22 @@ combo/whiff semantics staying untouched — ride along with the 7.1 play-through
   winner takes precedence. The spec's "In-range hit marker" requirement is
   reworded to match, including a new "only the preferred target is marked"
   scenario.
+- **12.2 (paw-print marker)** — the marker's ring texture is replaced by
+  chargeIndicator.js's shared white paw texture (now exported from that module),
+  tinted the same hot pink as the max-charge zone's print so the paw reads
+  consistently everywhere, and the quad shrinks 1.6 → 1.2 so the print keeps
+  the ring's ~1.06-world-unit footprint hugging the item's base. The spec's
+  requirement is shape-agnostic ("visible in-range indicator"), so no spec
+  wording change is needed.
+- **5.1 (smaller plate)** — the plate gets a per-type visual override
+  (`CONFIG.visuals.itemScaleByType.plate = 1.05` vs the shared 1.35, applied
+  through a new `itemScaleFor` in `src/entities/items.js` mirroring hazards'
+  `hazardScaleFor`) so its rim no longer fully covers the in-range paw-print
+  marker laid beneath it — the print now peeks out around the plate. Hit
+  testing is lane/cone-based (`CONFIG.paw`), not mesh-based, so the plate's
+  hitbox is unchanged. The override stays above 1.0 so the plate's top face
+  (0.07 × scale) remains above the marker's `MARKER_Y` (0.07), keeping the
+  print reading as *under* the plate rather than drawing through it. The
+   spec delta picks this up: "Scoring items and combos" now allows per-type
+   scale overrides, and "In-range hit marker" gains a scenario locking in
+   that the marker stays visible beneath a wide item.

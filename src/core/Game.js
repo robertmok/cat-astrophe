@@ -69,9 +69,10 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
   // --- Charge indicator (task 2.4): glowing ring around the cat while Space
   //     is held ---
   const chargeIndicator = createChargeIndicator(scene);
-  // --- In-range marker (gameplay-updates task 12.x): a soft ring glow under
-  //     every item inside the swing's hittable band — the forward reach cone
-  //     plus the grace band behind the cat — so the player can see exactly
+  // --- In-range marker (gameplay-updates task 12.x): a paw print under the
+  //     single item the next normal swipe would strike — the best-ranked
+  //     candidate inside the swing's hittable band (the forward reach cone
+  //     plus the grace band behind the cat) — so the player can see exactly
   //     when a swipe would land (src/scene/inRangeIndicator.js).
   const inRangeIndicator = createInRangeIndicator(scene);
 
