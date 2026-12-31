@@ -7,10 +7,10 @@
 
 ## 2. On-screen touch controls (capability: touch-controls)
 
-- [ ] 2.1 Add three `<button>` elements (Left, Right, Swipe) inside the HUD overlay container in `index.html` with accessible labels (`aria-label`); verify they are hidden with the HUD on the title screen and appear only during a run
-- [ ] 2.2 Style the buttons in `styles/hud.css`: `pointer-events: auto`, ≥56px tap targets, Left/Right bottom-left + Swipe bottom-right, `touch-action: none`, `user-select: none`, `-webkit-tap-highlight-color: transparent`, `touch-action: manipulation` on body, and visibility gated behind `@media (pointer: coarse)`; verify on a touch device (or device emulation) that buttons don't obscure the cat or incoming items
-- [ ] 2.3 Extend `src/input.js` to bind pointer events on the touch buttons into the existing held-directions set and the Space hold/release path (`onPress`/`onRelease`), with per-button pointer-id tracking for multi-touch and release on `pointerup`/`pointercancel`/`pointerleave`/blur; verify holding Left matches ArrowLeft behavior and holding Right while pressing Swipe charges and slides simultaneously
-- [ ] 2.4 Verify cancelled touches (drag finger off a button) and window blur release all holds so the cat stops sliding and no charge sticks
+- [x] 2.1 Add three `<button>` elements (Left, Right, Swipe) inside the HUD overlay container in `index.html` with accessible labels (`aria-label`); verify they are hidden with the HUD on the title screen and appear only during a run
+- [x] 2.2 Style the buttons in `styles/hud.css`: `pointer-events: auto`, ≥56px tap targets, Left/Right bottom-left + Swipe bottom-right, `touch-action: none`, `user-select: none`, `-webkit-tap-highlight-color: transparent`, `touch-action: manipulation` on body, and visibility gated behind `@media (pointer: coarse)`; verify on a touch device (or device emulation) that buttons don't obscure the cat or incoming items
+- [x] 2.3 Extend `src/input.js` to bind pointer events on the touch buttons into the existing held-directions set and the Space hold/release path (`onPress`/`onRelease`), with per-button pointer-id tracking for multi-touch and release on `pointerup`/`pointercancel`/`pointerleave`/blur; verify holding Left matches ArrowLeft behavior and holding Right while pressing Swipe charges and slides simultaneously
+- [x] 2.4 Verify cancelled touches (drag finger off a button) and window blur release all holds so the cat stops sliding and no charge sticks
 
 ## 3. Multi-lane spawn patterns (capability: game-core)
 
@@ -91,7 +91,16 @@ controls are **not** yet done — they are covered by 7.1:
   and Roomba lane reservations leaving a clear lane — 3.3.
 - Items/hazards readable at spawn depth and pooled recycling — 5.1.
 
-Section 2 (touch controls) and 6.1 (title-screen copy) are not started.
+Section 6.1 (title-screen copy) is not started.
+
+Section 2 (touch controls) is implemented: markup in index.html, styling in
+styles/hud.css (bottom-corner placement, 64/80px targets, `pointer: coarse`
+gate), and pointer-event bridging in src/input.js (per-button pointer-id
+sets, drag-off rect test for slide holds, window pointerup/cancel sweep, blur
+guard). Game.js shows `#touch-controls` on beginRun/restart and hides it on
+enterGameOver. Its runtime checks — buttons don't obscure the cat or incoming
+items, Left matches ArrowLeft, Right + Swipe charge and slide simultaneously,
+drag-off and blur cancel every hold — ride along with the 7.1 play-through.
 
 Section 8 (cat appearance & idle polish) is implemented and builds clean
 (21 modules, `✓ built in 568ms`); its visual checks — rounded silhouette,

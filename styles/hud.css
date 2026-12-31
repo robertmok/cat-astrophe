@@ -22,6 +22,9 @@ body {
   background: #2b2119;
   font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
   color: #fff8ee;
+  /* Kills the double-tap-to-zoom delay on touch devices; the touch buttons
+     themselves opt out of gestures entirely with `touch-action: none`. */
+  touch-action: manipulation;
 }
 
 /* 3D canvas mount */
@@ -114,6 +117,84 @@ body {
 
 .yarn-ball.lost {
   filter: grayscale(1) brightness(0.45);
+}
+
+/* --- On-screen touch controls (gameplay-updates task 2.2) ---
+   DOM buttons bridged into the keyboard input contract by src/input.js.
+   #hud is pointer-events: none, so only the buttons themselves opt back in;
+   the overlay never blocks the scene. Positioned in the bottom corners so
+   they never cover the cat (bottom-center) or incoming items (top). */
+#touch-controls {
+  position: absolute; /* fills #hud, which is fixed at inset: 0 */
+  inset: 0;
+  display: none; /* coarse-pointer devices flip this to flex (media query below) */
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 1rem 1.25rem calc(1rem + env(safe-area-inset-bottom, 0px));
+  pointer-events: none;
+}
+
+.touch-slide {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.touch-btn {
+  pointer-events: auto;
+  min-width: 4rem; /* 64px — above the 56px tap-target floor */
+  min-height: 4rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font-family: var(--font-cute);
+  font-size: 1.4rem;
+  line-height: 1;
+  color: #ffe0c2; /* warm cream, matches the HUD labels */
+  background: rgba(43, 33, 25, 0.55); /* dark warm tint, readable over the kitchen */
+  border: 2px solid rgba(255, 224, 194, 0.6);
+  border-radius: 1.25rem;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  touch-action: none; /* no scroll/zoom gestures stealing the hold */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+  transition: background 0.08s ease, transform 0.08s ease;
+}
+
+/* Pressed feedback, toggled by src/input.js (CSS :active is unreliable for
+   captured touch pointers). */
+.touch-btn.pressed {
+  background: rgba(255, 209, 102, 0.4);
+  border-color: #ffd166;
+  transform: scale(0.94);
+}
+
+/* The swipe is the game's biggest move — give it the bigger, warmer target. */
+.touch-btn-swipe {
+  min-width: 5rem; /* 80px */
+  min-height: 5rem;
+  font-size: 1.1rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: #fff8ee;
+  background: rgba(217, 79, 30, 0.65);
+  border-color: rgba(255, 179, 186, 0.8);
+}
+
+.touch-btn-swipe.pressed {
+  background: rgba(255, 84, 112, 0.75);
+}
+
+/* Only render on coarse (touch) pointers — mice/trackpads keep the keyboard
+   contract and never see these buttons. Combined with the .hidden lifecycle
+   class Game.js toggles, they stay invisible on the title and game-over
+   screens even on touch devices. */
+@media (pointer: coarse) {
+  #touch-controls:not(.hidden) {
+    display: flex;
+  }
 }
 
 /* --- Report-card modal --- */

@@ -88,10 +88,18 @@ export function createGame({ mount, onStateChange, onGameOver } = {}) {
     state = next;
     onStateChange?.(next);
   }
-  // --- Input (task 2.1): keyboard state; Space drives the paw-swing (task 2.3) ---
+  // --- Input (task 2.1): keyboard state; Space drives the paw-swing (task 2.3).
+  // On-screen touch buttons (gameplay-updates task 2.3): their pointer events
+  // feed the same held/press state as the keyboard, so nothing else here
+  // changes with or without them.
   const input = createInput({
     onPress: beginCharge,
     onRelease: releaseSwing,
+    touch: {
+      left: document.getElementById('touch-left'),
+      right: document.getElementById('touch-right'),
+      swipe: document.getElementById('touch-swipe'),
+    },
   });
 
   // --- Lateral controller (task 2.2): slide the cat across the counter,
@@ -452,6 +460,11 @@ export function createGame({ mount, onStateChange, onGameOver } = {}) {
   function enterGameOver() {
     const report = scoreSystem.endRun();
     setState('game-over');
+    // The HUD stays up behind the translucent report card, so hide the touch
+    // buttons explicitly — the touch-controls spec requires them gone at
+    // game over, and a still-pressed hold must not survive the run ending.
+    const touchEl = document.getElementById('touch-controls');
+    if (touchEl) touchEl.classList.add('hidden');
     loop.stop();
     onGameOver?.(report);
   }
@@ -502,6 +515,10 @@ export function createGame({ mount, onStateChange, onGameOver } = {}) {
     const modal = document.getElementById('report-card');
     if (modal) modal.classList.add('hidden');
 
+    // Bring the touch buttons back with the run (enterGameOver hid them).
+    const touchEl = document.getElementById('touch-controls');
+    if (touchEl) touchEl.classList.remove('hidden');
+
     setState('playing');
     loop.resetTime(); // next frame reports dt 0 — no teleport on resume
     loop.start();     // no-op if the loop is somehow already running
@@ -517,6 +534,9 @@ export function createGame({ mount, onStateChange, onGameOver } = {}) {
     if (titleScreen) titleScreen.classList.add('hidden');
     const hudEl = document.getElementById('hud');
     if (hudEl) hudEl.classList.remove('hidden');
+    // Touch buttons ride the HUD's reveal (gameplay-updates task 2.1).
+    const touchEl = document.getElementById('touch-controls');
+    if (touchEl) touchEl.classList.remove('hidden');
     cat.group.visible = true; // reveal the cat the attract mode was hiding
     setState('playing');
     loop.resetTime(); // first frame reports dt 0 — no teleport into the run

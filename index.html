@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Cat-astrophe: Kitchen Chaos</title>
     <link rel="stylesheet" href="/styles/hud.css" />
   </head>
@@ -29,6 +29,31 @@
         <span class="yarn-ball"></span>
         <span class="yarn-ball"></span>
         <span class="yarn-ball"></span>
+      </div>
+      <!-- On-screen touch controls (gameplay-updates task 2.1): live inside
+           the HUD so they share its show/hide lifecycle — Game.js reveals
+           them when a run starts and hides them on the title and game-over
+           screens. src/input.js bridges their pointer events into the same
+           held/press state the keyboard uses, so gameplay code is unchanged.
+           Only rendered on coarse (touch) pointers via the media query in
+           styles/hud.css. -->
+      <div id="touch-controls" class="hidden" role="group" aria-label="Touch controls">
+        <div class="touch-slide">
+          <button id="touch-left" class="touch-btn" type="button" aria-label="Slide left">
+            <span aria-hidden="true">&#9664;</span>
+          </button>
+          <button id="touch-right" class="touch-btn" type="button" aria-label="Slide right">
+            <span aria-hidden="true">&#9654;</span>
+          </button>
+        </div>
+        <button
+          id="touch-swipe"
+          class="touch-btn touch-btn-swipe"
+          type="button"
+          aria-label="Hold to charge the paw, release to swipe"
+        >
+          <span aria-hidden="true">Paw</span>
+        </button>
       </div>
     </div>
 
