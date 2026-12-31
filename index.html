@@ -135,23 +135,94 @@
         <p class="report-subtitle">Kitchen Chaos</p>
         <div class="instructions">
           <h2>How to Play</h2>
-          <p>
-            <strong>Slide:</strong> Left / Right arrow keys (or A / D); on
-            touch screens, the bottom-corner arrow buttons
-          </p>
-          <p>
-            <strong>Swipe:</strong> Tap <kbd>Space</kbd> for a quick swipe at
-            one item, or hold to charge a wide sweep that clears the glowing
-            two-lane zone — on touch screens, tap or hold the paw button
-          </p>
-          <p>
-            <strong>Score:</strong> Whack mugs, wine glasses, and plates —
-            chain hits for combo multipliers
-          </p>
-          <p>
-            <strong>Avoid:</strong> Cucumbers, spray bottles, and Roombas —
-            one touch costs a life
-          </p>
+          <ul class="instruction-list">
+            <li class="instruction-row">
+              <span class="instruction-icon icon-slide" aria-hidden="true">
+                <svg viewBox="0 0 32 32" width="22" height="22">
+                  <path
+                    d="M12 7 L5 16 L12 25"
+                    fill="none"
+                    stroke="#6aa9ff"
+                    stroke-width="4"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                  <path
+                    d="M20 7 L27 16 L20 25"
+                    fill="none"
+                    stroke="#6aa9ff"
+                    stroke-width="4"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </span>
+              <p>
+                <strong>Slide</strong> with <kbd>&larr;</kbd> <kbd>&rarr;</kbd>
+                or <kbd>A</kbd> / <kbd>D</kbd> — on touch screens, the
+                bottom-corner arrow buttons
+              </p>
+            </li>
+            <li class="instruction-row">
+              <span class="instruction-icon icon-swipe" aria-hidden="true">
+                <svg viewBox="0 0 32 32" width="22" height="22">
+                  <ellipse cx="16" cy="21.5" rx="6.5" ry="5.5" fill="#ff8fa3" />
+                  <ellipse cx="7" cy="15" rx="2.8" ry="3.6" fill="#ff8fa3" transform="rotate(-22 7 15)" />
+                  <ellipse cx="12.8" cy="9" rx="2.8" ry="3.6" fill="#ff8fa3" transform="rotate(-8 12.8 9)" />
+                  <ellipse cx="19.2" cy="9" rx="2.8" ry="3.6" fill="#ff8fa3" transform="rotate(8 19.2 9)" />
+                  <ellipse cx="25" cy="15" rx="2.8" ry="3.6" fill="#ff8fa3" transform="rotate(22 25 15)" />
+                </svg>
+              </span>
+              <p>
+                <strong>Swipe</strong> — tap <kbd>Space</kbd> for a quick swipe
+                at one item, or hold to charge a wide sweep that clears the
+                glowing two-lane zone; on touch screens, tap or hold the paw
+                button
+              </p>
+            </li>
+            <li class="instruction-row">
+              <span class="instruction-icon icon-score" aria-hidden="true">
+                <svg viewBox="0 0 32 32" width="22" height="22">
+                  <rect x="4.5" y="13" width="15" height="12" rx="3" fill="#ffd166" />
+                  <path
+                    d="M19.5 16 h2.5 a4 4 0 0 1 0 7.5 h-2.5"
+                    fill="none"
+                    stroke="#ffd166"
+                    stroke-width="3"
+                    stroke-linecap="round"
+                  />
+                  <path
+                    d="M9 10 q1.5 -2 0 -4.5 M14.5 10 q1.5 -2 0 -4.5"
+                    fill="none"
+                    stroke="#c9a06a"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                  />
+                </svg>
+              </span>
+              <p>
+                <strong>Whack</strong> mugs, wine glasses &amp; plates — chain
+                hits for combo multipliers
+              </p>
+            </li>
+            <li class="instruction-row">
+              <span class="instruction-icon icon-danger" aria-hidden="true">
+                <svg viewBox="0 0 32 32" width="22" height="22">
+                  <g transform="rotate(35 16 16)">
+                    <rect x="11" y="3" width="10" height="26" rx="5" fill="#7cb26b" />
+                    <circle cx="16" cy="10" r="1.1" fill="#d7ecc9" />
+                    <circle cx="13.8" cy="16" r="1.1" fill="#d7ecc9" />
+                    <circle cx="18" cy="16" r="1.1" fill="#d7ecc9" />
+                    <circle cx="16" cy="22" r="1.1" fill="#d7ecc9" />
+                  </g>
+                </svg>
+              </span>
+              <p>
+                <strong>Dodge</strong> cucumbers, spray bottles &amp; Roombas —
+                one touch costs a life
+              </p>
+            </li>
+          </ul>
         </div>
         <button id="start-btn" type="button">Start</button>
         <p class="hint">or press Enter / Space</p>

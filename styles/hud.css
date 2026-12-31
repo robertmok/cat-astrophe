@@ -485,6 +485,7 @@ body {
 
 .instructions h2 {
   margin: 0 0 0.5rem;
+  font-family: var(--font-cute);
   font-size: 1rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -492,8 +493,60 @@ body {
   text-align: center;
 }
 
-.instructions p {
-  margin: 0.4rem 0;
+/* Instruction rows: pastel icon badge + copy, so each rule scans at a glance.
+   Badges reuse the palette already in the card (pink paws, combo-gold, sky
+   blue from the background glow) — no new hues. */
+.instruction-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.instruction-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+}
+
+.instruction-icon {
+  flex: 0 0 auto;
+  width: 2.2rem;
+  height: 2.2rem;
+  margin-top: 0.05rem; /* optically centers the badge against two-line rows */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.75rem; /* squircle, echoing the card corners */
+  box-shadow: 0 2px 5px rgba(58, 42, 26, 0.12);
+}
+
+.icon-slide {
+  background: #e3efff; /* soft sky tint, from the card's blue corner glow */
+}
+
+.icon-swipe {
+  background: #ffe3e8; /* soft pink tint, from the card's pink corner glow */
+}
+
+.icon-score {
+  background: #fff3d6; /* warm cream-gold, echoes the combo color */
+}
+
+.icon-danger {
+  background: #e6f3dc; /* light cucumber green */
+}
+
+.instruction-row p {
+  margin: 0.2rem 0 0; /* sits the text against the icon's optical center */
+}
+
+.instruction-row strong {
+  color: #d94f1e; /* matches the card's headline accent */
+  font-family: var(--font-cute);
+  letter-spacing: 0.02em;
 }
 
 .instructions kbd {
@@ -586,8 +639,19 @@ body {
     font-size: 0.9rem;
   }
 
-  .instructions p {
-    margin: 0.3rem 0;
+  .instruction-list {
+    gap: 0.4rem;
+  }
+
+  .instruction-icon {
+    width: 1.8rem;
+    height: 1.8rem;
+    border-radius: 0.6rem;
+  }
+
+  .instruction-icon svg {
+    width: 17px;
+    height: 17px;
   }
 
   #start-btn {
