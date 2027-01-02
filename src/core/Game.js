@@ -45,13 +45,18 @@ import { createGameLoop } from './GameLoop.js';
  * @param {object} options
  * @param {HTMLElement} options.mount DOM element the renderer canvas mounts into.
  * @param {(state: string) => void} [options.onStateChange] Fired on every state transition.
- * @param {(report: {score: number, bestCombo: number, highScore: number}) => void} [options.onGameOver]
- *   Fired once when the run ends, carrying the frozen report-card numbers.
+ * @param {(report: {score: number, bestCombo: number, highScore: number, isNewHighScore: boolean}) => void} [options.onGameOver]
+ *   Fired once when the run ends, carrying the frozen report-card numbers and
+ *   whether the run set a new best (drives the report card's celebration).
  * @param {(points: number) => void} [options.onSweepBonus]
  *   Fired when a max-charge sweep striking two or more items pays its bonus,
  *   carrying the bonus points (drives the HUD popup, gameplay-updates task 4.8).
+ * @param {{playEvent: (name: string, overrides?: object) => void, unlock?: () => void}} [options.audio]
+ *   The audio wrapper (src/audio.js, add-sound-effects). Injected by main.js so
+ *   this module never imports plinkfx (design decision 1) — every gameplay seam
+ *   calls play(); with no wrapper injected the game simply runs silent.
  */
-export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = {}) {
+export function createGame({ mount, onStateChange, onGameOver, onSweepBonus, audio } = {}) {
   // --- Scene foundations (task 1.2) ---
   const renderer = createRenderer(mount);
   const scene = createScene();
@@ -80,6 +85,12 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
   // --- Score system (task 3.4): multiplied points per whack, combo
   //     multiplier, and a guarded localStorage high score ---
   const scoreSystem = createScoreSystem();
+
+  // --- Audio seams (add-sound-effects task group 2) ---
+  // One funnel for every event: unknown names, a locked context, the mute
+  // gate, and the retrigger guard are all the wrapper's business (src/audio.js),
+  // so a missing or silent wrapper degrades every seam to a no-op.
+  const play = (name, overrides) => audio?.playEvent(name, overrides);
 
   // --- Progressive speed ramp (gameplay-updates task 11.1) ---
   // The run's current scroll speed, derived fresh each frame from the score:
@@ -251,6 +262,11 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
     paw.sweepPoints = 0;
     paw.hitT = HIT_WINDOW; // the cone hunts for a target for this long
 
+    // Release sound (add-sound-effects task 2.2): a tap gets the swipe whoosh,
+    // a maxed sweep the deeper jump. A swing that lands nothing adds the whiff
+    // later, in settleSwing(), when the reach window closes empty.
+    play(paw.maxSweep ? 'swipeMax' : 'swipe');
+
     // Play the matching body animation. The pose lives on cat.js's `rig`,
     // which the paw controller never touches — only `pawPivot.rotation.x` is
     // written from here — so the two animate independently and compose.
@@ -284,8 +300,12 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
     if (paw.maxSweep && paw.sweepHits >= 2) {
       const bonus = scoreSystem.awardSweepBonus(paw.sweepPoints);
       onSweepBonus?.(bonus); // HUD popup flash (gameplay-updates task 4.8)
+      play('sweepBonus'); // puzzle-solved chime rides the popup (add-sound-effects task 2.4)
     }
-    if (!paw.connected) scoreSystem.resetCombo(); // whiff: swing hit nothing, combo resets (task 3.4)
+    if (!paw.connected) {
+      scoreSystem.resetCombo(); // whiff: swing hit nothing, combo resets (task 3.4)
+      play('whiff'); // whoosh as the reach window closes empty (task 2.2)
+    }
     paw.maxSweep = false;
   }
 
@@ -521,6 +541,10 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
     paw.sweepHits += 1; // per-swing tally; only read for the multi-hit bonus (task 4.7)
     paw.sweepPoints += points;
     paw.connected = true;
+    // glass-break for every scoring item type — one event, no per-type map,
+    // normal swipes and max-charge sweeps alike (add-sound-effects task 2.3).
+    // The wrapper's retrigger guard keeps dense multi-hit sweeps from stacking.
+    play('hit');
   }
 
   // --- Object pools (task 7.2): item/hazard records are recycled instead of
@@ -620,6 +644,10 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
 
       lives -= 1;
       scoreSystem.resetCombo(); // combo resets on hit (task 4.3)
+      // cat-meow for the hit (add-sound-effects task 2.6). Collisions ignored
+      // during invulnerability never reach here — the guard above returns — so
+      // those stay silent by construction.
+      play('hazardHit');
 
       // Cancel any in-flight swing: no whiff penalty, the hit already cost a life.
       // The hit window goes with it — an unsettled cone would otherwise still
@@ -692,8 +720,10 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
     if (type === 'invulnerability') {
       powerupInvulnT = CONFIG.powerups.invulnTime;
       cat.startRainbow(CONFIG.powerups.invulnTime);
+      play('powerupStar'); // invincible fanfare (add-sound-effects task 2.7)
     } else {
       lives = Math.min(lives + 1, CONFIG.powerups.maxLives);
+      play('powerupLife'); // heart chime — plays even when consumed at max lives
     }
   }
 
@@ -701,7 +731,13 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
   // and halt the simulation by stopping the loop (task 5.1). Rendering stops
   // with it — the last frame stays on screen under the game-over modal.
   function enterGameOver() {
+    // Snapshot the pre-run high score first: endRun() overwrites it when
+    // beaten, and the report alone can't tell a fresh best from a tie.
+    const prevHighScore = scoreSystem.snapshot().highScore;
     const report = scoreSystem.endRun();
+    // A fresh best beats a tie: endRun() only overwrites when strictly greater,
+    // and the report card celebrates on the same flag (src/ui.js).
+    const isNewHighScore = report.score > prevHighScore;
     setState('game-over');
     // The HUD stays up behind the translucent report card, so hide the touch
     // buttons explicitly — the touch-controls spec requires them gone at
@@ -709,7 +745,14 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
     const touchEl = document.getElementById('touch-controls');
     if (touchEl) touchEl.classList.add('hidden');
     loop.stop();
-    onGameOver?.(report);
+    onGameOver?.({ ...report, isNewHighScore });
+    // Game-over sting, with the high-score fanfare scheduled slightly behind
+    // it (design decision 6) so the two don't mask each other. Neither plays
+    // on a restart — restart() never routes through here.
+    play('gameOver');
+    if (isNewHighScore) {
+      play('newHighScore', { delayMs: 450 });
+    }
   }
 
   // --- Restart (task 5.2) ---
@@ -766,6 +809,11 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
     if (touchEl) touchEl.classList.remove('hidden');
 
     setState('playing');
+    // Round-start sting on the way back from game over (same event as
+    // beginRun) — Restart is a player-caused action, so the sound fires per
+    // the gameplay-sound spec. No unlock() needed: the context was already
+    // unlocked long before a run could reach game over.
+    play('runStart');
     loop.resetTime(); // next frame reports dt 0 — no teleport on resume
     loop.start();     // no-op if the loop is somehow already running
   }
@@ -785,6 +833,12 @@ export function createGame({ mount, onStateChange, onGameOver, onSweepBonus } = 
     if (touchEl) touchEl.classList.remove('hidden');
     cat.group.visible = true; // reveal the cat the attract mode was hiding
     setState('playing');
+    // Unlock defensively (the Start gesture already unlocked via the wrapper's
+    // capture-phase listener) and sting the round start (add-sound-effects
+    // task 2.1). After the transition, so the double-start guard above is the
+    // only thing that can stop a second firing.
+    audio?.unlock();
+    play('runStart');
     loop.resetTime(); // first frame reports dt 0 — no teleport into the run
     loop.start();
   }

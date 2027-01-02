@@ -150,6 +150,31 @@ export const CONFIG = {
     lookAhead: { x: 0, y: 0.5, z: -4 }, // look target relative to camera
   },
 
+  // Audio (add-sound-effects task 1.1) — the single tunables home for sound:
+  // event → plinkfx sound name (all verified members of plinkfx's `Name`
+  // union, kebab-case), per-event volumes, master volume, and the per-event
+  // retrigger guard that keeps dense max-charge sweeps from stacking.
+  // src/audio.js is the only module that reads this / imports plinkfx.
+  audio: {
+    masterVolume: 0.9, // scales every per-event volume at play time
+    storageKey: 'cat-astrophe-muted', // localStorage key for the mute flag
+    retriggerGuardMs: 60, // drops same-event replays inside this window
+    events: {
+      runStart: { sound: 'round-start', volume: 0.9 },
+      swipe: { sound: 'swing', volume: 0.7 },
+      swipeMax: { sound: 'jump-soft', volume: 0.8 },
+      whiff: { sound: 'whoosh', volume: 0.5 },
+      hit: { sound: 'glass-break', volume: 0.8 },
+      sweepBonus: { sound: 'puzzle-solved', volume: 0.8 },
+      hazardHit: { sound: 'cat-meow', volume: 0.9 },
+      powerupStar: { sound: 'invincible', volume: 0.8 },
+      powerupLife: { sound: 'heart', volume: 0.8 },
+      gameOver: { sound: 'game-over', volume: 0.9 },
+      newHighScore: { sound: 'highscore', volume: 0.9 },
+      uiClick: { sound: 'click-soft', volume: 0.6 },
+    },
+  },
+
   // --- Kitchen set dressing (task 1.3) ---
   kitchen: {
     ceilingHeight: 6.0,

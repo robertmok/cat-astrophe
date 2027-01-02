@@ -22,6 +22,12 @@ double-start attempt on the title screen.
 - **WHEN** the run begins
 - **THEN** the round-start sound plays exactly once
 
+#### Scenario: Restart sting
+
+- **GIVEN** the game-over report card is showing
+- **WHEN** the player activates Restart
+- **THEN** the round-start sound plays exactly once as the fresh run resumes
+
 #### Scenario: Swipe sounds distinguish tap from max charge
 
 - **GIVEN** the game is running and audio is unlocked

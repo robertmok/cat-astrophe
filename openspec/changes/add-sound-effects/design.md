@@ -12,10 +12,11 @@ See `proposal.md` — Why. Relevant current state:
   `Name` union in `node_modules/plinkfx/dist/sounds.gen.d.ts` (the union uses
   kebab-case spellings): `round-start`, `swing`, `jump-soft`, `glass-break`,
   `cat-meow`, `puzzle-solved`, `heart`, `invincible`, `game-over`,
-  `highscore`, plus `whoosh` (whiff), `coin-bag` (sweep bonus), and
+  `highscore`, plus `whoosh` (whiff), and
   `click-soft` (UI click) for events without a pinned name.
 - `src/core/Game.js` already has clean seams for every event: `beginRun()`
-  (line ~777), `releaseSwing()` (~229), `strike(item, dx, cone)` (~515),
+  (line ~777, and `restart()` for the same round-start sting on the way back
+  from game over), `releaseSwing()` (~229), `strike(item, dx, cone)` (~515),
   `applyPowerup(type)` (~691), hazard↔cat collision handling, the
   game-over/report flow (`endRun`, new-high-score check alongside
   `ScoreSystem` persistence), and the per-frame `const speed = scrollSpeed()`
@@ -66,8 +67,7 @@ audio: {
     swipeMax:     { sound: 'jump-soft',     volume: 0.8 },
     whiff:        { sound: 'whoosh',        volume: 0.5 },
     hit:          { sound: 'glass-break',   volume: 0.8 },
-    sweepBonus:   { sound: 'coin-bag',      volume: 0.8 },
-    speedUp:      { sound: 'puzzle-solved', volume: 0.6 },
+    sweepBonus:   { sound: 'puzzle-solved', volume: 0.8 },
     hazardHit:    { sound: 'cat-meow',      volume: 0.9 },
     powerupStar:  { sound: 'invincible',    volume: 0.8 },
     powerupLife:  { sound: 'heart',         volume: 0.8 },
@@ -83,11 +83,13 @@ union, kebab-case). Item strikes use a single `hit` event → `glass-break` for
 every scoring item type, normal swipe or max-charge sweep — no per-type map,
 so new item types need no audio changes.
 
-`speedUp` fires from the update loop's per-frame speed read (`Game.js` ~834):
-cache the previous frame's `scrollSpeed()` and play `puzzle-solved` only when
-the new value is higher while `state === 'playing'` — restarts (score reset
-drops speed to base) and the `maxSpeed` cap (no further steps) are silent by
-construction.
+`speedUp` was removed after implementation (post-review): the ramp steps every
+250 points, so early runs fired the `puzzle-solved` chime every few seconds
+while the score was climbing quickly — too frequent to read as a milestone.
+The event, its `puzzle-solved` mapping, and the HUD speed-up banner are gone;
+the speed ramp stays silent and reads as escalation on screen alone. The
+`puzzle-solved` sound itself was repurposed for the sweep-bonus chime (task
+2.4, remapped from `coin-bag` post-review).
 
 ### 3. Unlock on first gesture, preload after boot
 

@@ -15,7 +15,9 @@
 //                   showBonusPopup(), positioned over the cat's head from
 //                   game.getCatAnchorScreen() each frame while it shows
 //   - #report-card  the "Bad Kitty" modal, populated from ScoreSystem's
-//                   endRun() report { score, bestCombo, highScore }
+//                   endRun() report { score, bestCombo, highScore,
+//                   isNewHighScore } — a fresh best also lights up the
+//                   "NEW!" badge and the gold celebration on the value
 //
 // The game never touches the DOM itself — it exposes scoreSystem, getLives(),
 // restart(), and the onGameOver callback, and this module reads those. Sync is
@@ -42,7 +44,21 @@ export function createHud() {
   const finalScoreEl = document.getElementById('final-score');
   const bestComboEl = document.getElementById('best-combo');
   const highScoreEl = document.getElementById('high-score');
+  const newBestBadgeEl = document.getElementById('new-best-badge');
   const restartBtn = document.getElementById('restart-btn');
+  const muteBtn = document.getElementById('mute-btn');
+  const muteIconEl = document.getElementById('mute-icon');
+
+  /**
+   * Reflect the wrapper's muted flag in the toggle (add-sound-effects
+   * task 3.2): pressed state, accessible label, and 🔊/🔇 icon swap.
+   * @param {boolean} isMuted
+   */
+  function renderMuteBtn(isMuted) {
+    muteBtn.setAttribute('aria-pressed', String(isMuted));
+    muteBtn.setAttribute('aria-label', isMuted ? 'Unmute sound' : 'Mute sound');
+    muteIconEl.textContent = isMuted ? '\u{1F507}' : '\u{1F50A}'; // 🔇 / 🔊
+  }
 
   // Feet-level anchor offset for the star indicator (powerup-items 8.3): the
   // cat's group origin sits at its paws, and the CSS transform parks the row
@@ -157,26 +173,52 @@ export function createHud() {
   /**
    * Fill and reveal the "Bad Kitty" report card (task 6.2). The high score
    * here is the post-run value from ScoreSystem.endRun(), which has already
-   * persisted it to localStorage when beaten (task 6.3).
-   * @param {{ score: number, bestCombo: number, highScore: number }} report
+   * persisted it to localStorage when beaten (task 6.3). A fresh best adds
+   * the gold celebration class to the value and reveals the "NEW!" badge
+   * (styles/hud.css); both are toggled off for a plain game over. The modal
+   * is display:none between runs, so the CSS animations restart on reveal.
+   * @param {{ score: number, bestCombo: number, highScore: number, isNewHighScore: boolean }} report
    */
   function showReportCard(report) {
     finalScoreEl.textContent = String(report.score);
     bestComboEl.textContent = `\u00d7${report.bestCombo}`;
     highScoreEl.textContent = String(report.highScore);
+    const isHighScoreBeaten = report.isNewHighScore === true;
+    newBestBadgeEl.classList.toggle('hidden', !isHighScoreBeaten);
+    highScoreEl.classList.toggle('new-best', isHighScoreBeaten);
     modalEl.classList.remove('hidden');
     restartBtn.focus(); // keyboard players can hit Restart without a mouse
   }
 
   /**
-   * Wire the restart button (task 6.2 → game.restart(), task 5.2) and start
-   * the per-frame HUD sync loop.
+   * Wire the restart button (task 6.2 → game.restart(), task 5.2), the mute
+   * toggle (add-sound-effects task 3.2), and start the per-frame HUD sync loop.
    * @param {ReturnType<import('./core/Game.js').createGame>} game
+   * @param {ReturnType<import('./audio.js').createAudio>} [audio] - the audio
+   *   wrapper; without it the mute button is left unwired rather than throwing.
    */
-  function bind(game) {
+  function bind(game, audio) {
     // game.restart() clears the counter, resets score/combo/lives, hides this
-    // modal, and resumes the loop — the button only needs to ask for it.
-    restartBtn.addEventListener('click', () => game.restart());
+    // modal, and resumes the loop — the button only needs to ask for it. The
+    // click chime rides the button itself; keyboard Enter/Space on the focused
+    // button lands in this same listener, so both paths hear it.
+    restartBtn.addEventListener('click', () => {
+      audio?.playEvent('uiClick');
+      game.restart();
+    });
+
+    // Mute toggle (add-sound-effects task 3.2): flip the wrapper's persisted
+    // flag; un-muting clicks the confirmation. The button rides the HUD's
+    // show/hide lifecycle — #hud is hidden on the title and game-over screens.
+    if (muteBtn && audio) {
+      renderMuteBtn(audio.isMuted()); // reflect the stored flag on boot
+      muteBtn.addEventListener('click', () => {
+        const nextMuted = !audio.isMuted();
+        audio.setMuted(nextMuted);
+        renderMuteBtn(nextMuted);
+        if (!nextMuted) audio.playEvent('uiClick');
+      });
+    }
 
     // The HUD syncs on its own animation frame. GameLoop remains the only
     // simulation clock; this loop just polls the exposed state and is free

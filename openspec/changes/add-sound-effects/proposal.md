@@ -22,10 +22,12 @@ the arcade feel currently lacks.
   name map, per-event volume tunables, master volume, and the mute-persistence
   storage key.
 - **Modified** `src/core/Game.js`: fire sound events at existing seams —
-  run start (`round-start`), swipe release (`swing` / `jump-soft` on max
+  run start (`round-start`, from `beginRun()` and again from `restart()` so
+  resuming from the game-over screen stings the same way), swipe release
+  (`swing` / `jump-soft` on max
   charge / `whoosh` on whiff), item strikes (single `glass-break` for any
   scoring item, normal or max-charge sweep), max-charge sweep bonus
-  (`coin-bag`), speed-ramp step-up (`puzzle-solved`), hazard collision
+  (`puzzle-solved`), hazard collision
   (`cat-meow`), powerup pickup (`invincible` for the star, `heart` for the
   heart), game-over report (`game-over`, plus `highscore` when the
   run sets a new best).

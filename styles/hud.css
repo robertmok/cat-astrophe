@@ -211,6 +211,41 @@ body {
   filter: grayscale(1) brightness(0.45);
 }
 
+/* --- Mute toggle (add-sound-effects task 3.1) ---
+   Rides the HUD's show/hide lifecycle inside #hud (which is
+   pointer-events: none), so — like the touch buttons — it opts back in.
+   Parked below the lives row in the top-right corner: away from the cat
+   (bottom-center) and incoming items (top). 56px square keeps the
+   tap-target floor the touch buttons set. */
+#mute-btn {
+  position: absolute;
+  top: 3.5rem; /* clears the lives row (1rem padding + 1.75rem balls) */
+  right: 1.25rem; /* matches the #hud padding */
+  pointer-events: auto;
+  min-width: 3.5rem;
+  min-height: 3.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font-size: 1.4rem; /* emoji icon size */
+  line-height: 1;
+  color: #ffe0c2; /* warm cream, matches the touch buttons */
+  background: rgba(43, 33, 25, 0.55);
+  border: 2px solid rgba(255, 224, 194, 0.6);
+  border-radius: 1.25rem;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+}
+
+#mute-btn:active {
+  background: rgba(43, 33, 25, 0.8);
+}
+
 /* --- On-screen touch controls (gameplay-updates task 2.2) ---
    DOM buttons bridged into the keyboard input contract by src/input.js.
    #hud is pointer-events: none, so only the buttons themselves opt back in;
@@ -423,6 +458,67 @@ body {
   margin: 0;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+/* --- New-high-score celebration (report card) --- */
+/* src/ui.js adds .new-best to #high-score and reveals #new-best-badge when
+   the run beats the stored best; the modal's display:none hide between runs
+   restarts both animations on the next reveal. */
+#high-score.new-best {
+  display: inline-block;
+  color: #b8860b; /* goldenrod — readable on the cream card */
+  animation:
+    highscore-pop 0.6s cubic-bezier(0.34, 1.56, 0.64, 1),
+    highscore-glow 1.6s ease-in-out 0.6s infinite;
+}
+
+.new-best-badge {
+  display: inline-block;
+  margin-right: 0.45rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: #ffd166;
+  color: #7a4a00;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  vertical-align: middle;
+  /* 'backwards' keeps the badge scaled to zero during the delay. */
+  animation: badge-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) 0.3s backwards;
+}
+
+@keyframes highscore-pop {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.35);
+  }
+  60% {
+    transform: scale(0.95);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes highscore-glow {
+  0%,
+  100% {
+    text-shadow: 0 0 2px rgba(255, 179, 0, 0.25);
+  }
+  50% {
+    text-shadow: 0 0 12px rgba(255, 179, 0, 0.85);
+  }
+}
+
+@keyframes badge-pop {
+  0% {
+    transform: scale(0);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 
 #restart-btn {
@@ -662,6 +758,13 @@ body {
   #powerup-indicator,
   .powerup-bar {
     transition: none;
+    animation: none;
+  }
+
+  /* New-high-score celebration keeps its gold color and badge — only the
+     pop/glow motion drops; both are simply visible when the card shows. */
+  #high-score.new-best,
+  .new-best-badge {
     animation: none;
   }
 }

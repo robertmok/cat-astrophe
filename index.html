@@ -50,6 +50,18 @@
         <span class="yarn-ball"></span>
         <span class="yarn-ball"></span>
       </div>
+      <!-- Mute toggle (add-sound-effects task 3.1): rides the HUD's
+           show/hide lifecycle like the touch controls. src/ui.js binds it to
+           the audio wrapper's persisted mute flag and swaps the icon and
+           aria-label; aria-pressed carries the state for screen readers. -->
+      <button
+        id="mute-btn"
+        type="button"
+        aria-label="Mute sound"
+        aria-pressed="false"
+      >
+        <span id="mute-icon" aria-hidden="true">&#128266;</span>
+      </button>
       <!-- On-screen touch controls (gameplay-updates task 2.1): live inside
            the HUD so they share its show/hide lifecycle — Game.js reveals
            them when a run starts and hides them on the title and game-over
@@ -277,7 +289,14 @@
           </div>
           <div class="report-row">
             <dt>High Score</dt>
-            <dd id="high-score">0</dd>
+            <dd>
+              <!-- New-best badge: revealed by src/ui.js showReportCard() when
+                   the run beats the stored high score, alongside the gold
+                   celebration on the value. The text itself is meaningful —
+                   screen readers announce it; only the animation is decorative. -->
+              <span id="new-best-badge" class="new-best-badge hidden">NEW!</span>
+              <span id="high-score">0</span>
+            </dd>
           </div>
         </dl>
         <button id="restart-btn" type="button">Restart</button>
